@@ -3397,5 +3397,14 @@
   "word puzzle streak": "racha de palabras",
   "Word puzzle · done ({score})": "Palabra del día · hecha ({score})",
   "Today's word puzzle →": "Palabra del día →",
-  "Close Vitto and open it again to switch to {language}.": "Cierra Vitto y vuelve a abrirlo para cambiar a {language}."
+  "Close Vitto and open it again to switch to {language}.": "Cierra Vitto y vuelve a abrirlo para cambiar a {language}.",
+  "Remove friend": "Eliminar amigo",
+  "Remove {name} as a friend?": "¿Eliminar a {name} de tus amigos?",
+  "You'll stop seeing each other's pets and reactions. They won't be told, and either of you can send a new request later.": "Dejarán de ver la mascota y las reacciones del otro. No se le avisará, y cualquiera de los dos podrá enviar una nueva solicitud más adelante.",
+  "Could not remove that friend": "No se pudo eliminar a ese amigo",
+  "Remove, report or block {name}": "Eliminar, reportar o bloquear a {name}",
+  "Remove, report or block": "Eliminar, reportar o bloquear",
+  "Sign in to manage your friends.": "Inicia sesión para gestionar tus amigos.",
+  "Could not remove that friend.": "No se pudo eliminar a ese amigo.",
+  "You'll still raise {pet} together: removing a friend doesn't change that. To stop sharing {pet}, use the care partner card in Friends. They won't be told, and either of you can send a new friend request later.": "Seguirán cuidando juntos a {pet}: eliminar a un amigo no cambia eso. Para dejar de compartir a {pet}, usa la tarjeta de compañero de cuidado en Amigos. No se le avisará, y cualquiera de los dos podrá enviar una nueva solicitud de amistad más adelante."
 }

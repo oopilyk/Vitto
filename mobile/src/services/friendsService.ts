@@ -416,6 +416,24 @@ export class FriendsService {
    * two, and from then on refuses requests (and so reactions) either way and
    * leaves each out of the other's search. They are not told.
    */
+  /**
+   * Ends a friendship, whichever of the two sent the request. The row goes, as
+   * it does for a cancelled request: they are not told, and either can send a
+   * new request later. RLS lets either party delete it.
+   */
+  async unfriend(friendUserId: string): Promise<void> {
+    const client = requireSupabase();
+    const {
+      data: { user },
+    } = await client.auth.getUser();
+    if (!user) throw new Error(t('Sign in to manage your friends.'));
+    const { error } = await client
+      .from('friend_requests')
+      .delete()
+      .or(`and(requester_id.eq.${user.id},addressee_id.eq.${friendUserId}),and(requester_id.eq.${friendUserId},addressee_id.eq.${user.id})`);
+    if (error) throw new Error(errorMessage(error, t('Could not remove that friend.')));
+  }
+
   async blockUser(userId: string): Promise<void> {
     const client = requireSupabase();
     const {

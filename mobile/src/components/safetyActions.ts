@@ -23,17 +23,54 @@ export const askReportOrBlock = ({
   userId,
   name,
   onBlocked,
+  onUnfriended,
+  sharedPet,
 }: {
   userId: string;
   /** How they are shown: "@alex". */
   name: string;
   /** After a block went through: leave their pet, refresh the list. */
   onBlocked?: () => void;
+  /** Given for a friend: the sheet also offers to remove them, and this runs after. */
+  onUnfriended?: () => void;
+  /**
+   * The pet they raise with you, when they are your care partner. Removing a
+   * friend does not end that (sharing a pet is its own membership), so the
+   * confirmation says so and where to stop sharing.
+   */
+  sharedPet?: string;
 }) => {
   const block = () => confirmBlock(userId, name, onBlocked);
   const report = () => chooseReason(name, (reason) => void sendReport(userId, name, reason, block));
+  if (onUnfriended) {
+    const remove = () => confirmUnfriend(userId, name, onUnfriended, sharedPet);
+    sheet(name, [t('Remove friend'), t('Report {name}', { name }), t('Block {name}', { name })], 2, (index) =>
+      index === 0 ? remove() : index === 1 ? report() : block(),
+    );
+    return;
+  }
   sheet(name, [t('Report {name}', { name }), t('Block {name}', { name })], 1, (index) => (index === 0 ? report() : block()));
 };
+
+const confirmUnfriend = (userId: string, name: string, onUnfriended: () => void, sharedPet?: string) =>
+  showAlert(
+    t('Remove {name} as a friend?', { name }),
+    sharedPet
+      ? t("You'll still raise {pet} together: removing a friend doesn't change that. To stop sharing {pet}, use the care partner card in Friends. They won't be told, and either of you can send a new friend request later.", { pet: sharedPet })
+      : t("You'll stop seeing each other's pets and reactions. They won't be told, and either of you can send a new request later."),
+    [
+      { text: t('Cancel'), style: 'cancel' },
+      {
+        text: t('Remove'),
+        style: 'destructive',
+        onPress: () =>
+          void friendsService
+            .unfriend(userId)
+            .then(onUnfriended)
+            .catch((cause) => showAlert(t('Could not remove that friend'), errorMessage(cause, t('Try again in a moment.')))),
+      },
+    ],
+  );
 
 /**
  * Report one of the pet's AI-written replies: a reason, then a thank-you.

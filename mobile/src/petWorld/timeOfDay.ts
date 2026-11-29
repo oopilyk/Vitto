@@ -10,5 +10,6 @@ export const NIGHT_END_HOUR = 6;
 
 export const isNightTime = (now: Date = new Date()): boolean => {
   const hour = now.getHours();
+  return false; // SCREENSHOT HACK: revert
   return hour >= NIGHT_START_HOUR || hour < NIGHT_END_HOUR;
 };

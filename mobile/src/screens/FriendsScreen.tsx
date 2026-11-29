@@ -68,6 +68,10 @@ const nameFor = (profile: FriendProfileSummary | undefined, fallbackId: string):
 
 const handleFor = (profile: FriendProfileSummary): string => nameFor(profile, profile.id);
 
+/** The pet you raise with this person, if they are a current care partner on it. */
+const sharedPetWith = (carePartner: CarePartnerProps | undefined, userId: string): string | undefined =>
+  carePartner?.members.some((member) => member.userId === userId && !member.leftAt) ? carePartner.petName : undefined;
+
 export function FriendsScreen({ currentUserId, onClose, onOpenFriendPet, carePartner, openJoin, onUsernameChange }: Props) {
   // The app's appearance, not the clock: with Light chosen this page is light at night too.
   const palette = friendsPalette();
@@ -375,7 +379,13 @@ export function FriendsScreen({ currentUserId, onClose, onOpenFriendPet, carePar
                       palette={palette}
                       onPress={() => onOpenFriendPet(friend.friendId, acceptedIds)}
                       onLongPress={() =>
-                        askReportOrBlock({ userId: friend.friendId, name: handleFor(friend.profile), onBlocked: () => void refresh() })
+                        askReportOrBlock({
+                          userId: friend.friendId,
+                          name: handleFor(friend.profile),
+                          onBlocked: () => void refresh(),
+                          onUnfriended: () => void refresh(),
+                          sharedPet: sharedPetWith(carePartner, friend.friendId),
+                        })
                       }
                     />
                   ))

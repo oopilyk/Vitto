@@ -3397,5 +3397,14 @@
   "word puzzle streak": "猜词连胜",
   "Word puzzle · done ({score})": "今日猜词 · 已完成（{score}）",
   "Today's word puzzle →": "今日猜词 →",
-  "Close Vitto and open it again to switch to {language}.": "关闭 Vitto 后重新打开，即可切换到{language}。"
+  "Close Vitto and open it again to switch to {language}.": "关闭 Vitto 后重新打开，即可切换到{language}。",
+  "Remove friend": "删除好友",
+  "Remove {name} as a friend?": "要把{name}从好友中删除吗？",
+  "You'll stop seeing each other's pets and reactions. They won't be told, and either of you can send a new request later.": "你们将不再看到彼此的宠物和互动。对方不会收到通知，之后你们任何一方都可以重新发送好友请求。",
+  "Could not remove that friend": "无法删除该好友",
+  "Remove, report or block {name}": "删除、举报或拉黑{name}",
+  "Remove, report or block": "删除、举报或拉黑",
+  "Sign in to manage your friends.": "请先登录再管理好友。",
+  "Could not remove that friend.": "无法删除该好友。",
+  "You'll still raise {pet} together: removing a friend doesn't change that. To stop sharing {pet}, use the care partner card in Friends. They won't be told, and either of you can send a new friend request later.": "你们仍会一起养{pet}：删除好友不会改变这一点。如果想停止共养{pet}，请在“好友”中的照顾搭档卡片里操作。对方不会收到通知，之后你们任何一方都可以重新发送好友请求。"
 }

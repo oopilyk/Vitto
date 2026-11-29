@@ -35,6 +35,8 @@ interface Props {
   friendUserIds: string[];
   initialFriendUserId: string;
   onClose: () => void;
+  /** The pet you raise with this friend, when they are your care partner (see askReportOrBlock). */
+  sharedPetWith?: (friendUserId: string) => string | undefined;
 }
 
 interface VisitData {
@@ -105,7 +107,7 @@ const ensureVisit = (friendId: string): void => {
  * screen opens and kept (see `visits`), so moving between them is instant:
  * no spinner between friends, and none on coming back within a minute.
  */
-export function FriendPetScreen({ friendUserIds, initialFriendUserId, onClose }: Props) {
+export function FriendPetScreen({ friendUserIds, initialFriendUserId, onClose, sharedPetWith }: Props) {
   // Falls back to the start of the list rather than crashing if the initial id
   // is somehow no longer in it (e.g. unfriended in the moment between tapping
   // and this screen mounting).
@@ -291,11 +293,14 @@ export function FriendPetScreen({ friendUserIds, initialFriendUserId, onClose }:
       onClose={onClose}
       pager={{ index, total: friendUserIds.length, canGoPrev, canGoNext, goPrev, goNext }}
       reaction={{ sending, note: reactionNote, send: react }}
+      sharedPet={sharedPetWith?.(profile.id)}
     />
   );
 }
 
 interface VisitProps {
+  /** The pet you raise with them, if any (see askReportOrBlock). */
+  sharedPet?: string;
   pet: PetState;
   profile: FriendProfileSummary;
   status: SocialPetStatus;
@@ -329,7 +334,7 @@ const SENT_MS = 1600;
  * the pet's line on a plaque across the width, then the way between friends.
  * A sideways swipe anywhere on the room moves to the next or previous friend.
  */
-function Visit({ pet, profile, status, night, onClose, pager, reaction }: VisitProps) {
+function Visit({ pet, profile, status, night, onClose, pager, reaction, sharedPet }: VisitProps) {
   const { sending, note: reactionNote, send: react } = reaction;
   // Built once per visit rather than per render: each dressing is a tree of
   // backdrop elements, and the stage crossfades between them by identity.
@@ -535,12 +540,12 @@ function Visit({ pet, profile, status, night, onClose, pager, reaction }: VisitP
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('Report or block {name}', { name: displayName(profile) })}
+          accessibilityLabel={t('Remove, report or block {name}', { name: displayName(profile) })}
           hitSlop={10}
-          onPress={() => askReportOrBlock({ userId: profile.id, name: displayName(profile), onBlocked: onClose })}
+          onPress={() => askReportOrBlock({ userId: profile.id, name: displayName(profile), onBlocked: onClose, onUnfriended: onClose, sharedPet })}
           testID="report-or-block"
         >
-          <Text style={[retro.kicker, night && retro.kickerNight, styles.reportLink]}>{t('Report or block')}</Text>
+          <Text style={[retro.kicker, night && retro.kickerNight, styles.reportLink]}>{t('Remove, report or block')}</Text>
         </Pressable>
       </View>
     </View>

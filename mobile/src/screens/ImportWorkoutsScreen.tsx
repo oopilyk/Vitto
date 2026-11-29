@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { type WeightUnit, type WorkoutImport, WorkoutImportError, errorMessage, parseWorkoutCsv } from '@vitto/core';
 import { SegmentedControl, SettingsPage, SettingsSection } from '../components/settingsKit';
@@ -52,6 +51,11 @@ export function ImportWorkoutsScreen({ unit, onImport, onClose }: Props) {
     setResult(null);
     setError(null);
     try {
+      // Loaded here, not at the top: a build from before the picker was added
+      // has no native module for it, and a top-level import would stop the
+      // whole app from loading instead of just this button failing.
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const DocumentPicker = require('expo-document-picker') as typeof import('expo-document-picker');
       const picked = await DocumentPicker.getDocumentAsync({
         type: ['text/csv', 'text/comma-separated-values', 'public.comma-separated-values-text', 'text/plain'],
         copyToCacheDirectory: true,

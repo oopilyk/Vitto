@@ -3972,6 +3972,9 @@ function VittoApp() {
             <FriendPetScreen
               friendUserIds={route.params.friendUserIds}
               initialFriendUserId={route.params.friendUserId}
+              sharedPetWith={(friendUserId) =>
+                members.some((member) => member.userId === friendUserId && member.userId !== userId && !member.leftAt) ? pet.name : undefined
+              }
               onClose={() => navigation.goBack()}
             />
           )}

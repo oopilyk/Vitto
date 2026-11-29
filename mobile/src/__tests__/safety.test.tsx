@@ -5,7 +5,7 @@ import { join } from 'path';
 import { askReportOrBlock, askReportReply } from '../components/safetyActions';
 
 jest.mock('../services/friendsService', () => ({
-  friendsService: { reportUser: jest.fn(() => Promise.resolve()), blockUser: jest.fn(() => Promise.resolve()) },
+  friendsService: { reportUser: jest.fn(() => Promise.resolve()), blockUser: jest.fn(() => Promise.resolve()), unfriend: jest.fn(() => Promise.resolve()) },
 }));
 jest.mock('../services/companionService', () => ({
   companionService: { reportReply: jest.fn(() => Promise.resolve()) },
@@ -14,6 +14,7 @@ const mockCompanion = jest.requireMock('../services/companionService').companion
 const mockService = jest.requireMock('../services/friendsService').friendsService as {
   reportUser: jest.Mock;
   blockUser: jest.Mock;
+  unfriend: jest.Mock;
 };
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 400));
@@ -25,6 +26,32 @@ beforeEach(() => {
 });
 
 describe('report and block', () => {
+  it('says a shared pet stays shared when the friend removed is a care partner', async () => {
+    const sheets = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    askReportOrBlock({ userId: 'u2', name: '@alex', onUnfriended: () => undefined, sharedPet: 'Miso' });
+    sheets.mock.calls[0]![1](0);
+    await flush();
+    expect(alert.mock.calls[0]![1]).toContain("You'll still raise Miso together");
+  });
+
+  it('offers to remove a friend, asks first, and leaves them once removed', async () => {
+    const sheets = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const onUnfriended = jest.fn();
+    askReportOrBlock({ userId: 'u2', name: '@alex', onUnfriended });
+    expect(sheets.mock.calls[0]![0].options).toEqual(['Remove friend', 'Report @alex', 'Block @alex', 'Cancel']);
+    sheets.mock.calls[0]![1](0);
+    await flush();
+    expect(mockService.unfriend).not.toHaveBeenCalled();
+    const [title, , buttons] = alert.mock.calls[0]!;
+    expect(title).toBe('Remove @alex as a friend?');
+    buttons!.find((button) => button.text === 'Remove')!.onPress!();
+    await flush();
+    expect(mockService.unfriend).toHaveBeenCalledWith('u2');
+    expect(onUnfriended).toHaveBeenCalled();
+  });
+
   it('reports with a reason, then offers to block as well', async () => {
     const sheets = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
