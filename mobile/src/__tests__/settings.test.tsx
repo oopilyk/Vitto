@@ -647,7 +647,9 @@ describe('activity history page', () => {
   });
 
   it('names water, sleep and each mind game rather than a generic moment', () => {
-    expect(describeEvent({ id: 'w', type: 'HYDRATION', occurredAt: '', metadata: { ml: 250 } } as any)).toBe('Water · 250 mL');
+    expect(describeEvent({ id: 'w', type: 'HYDRATION', occurredAt: '', metadata: { ml: 250 } } as any, 'metric')).toBe('Water · 250 mL');
+    // Imperial unless told otherwise, like the rest of the app.
+    expect(describeEvent({ id: 'w', type: 'HYDRATION', occurredAt: '', metadata: { ml: 237 } } as any)).toBe('Water · 8 fl oz');
     expect(describeEvent({ id: 'w', type: 'HYDRATION', occurredAt: '', metadata: { ml: 237 } } as any, 'imperial')).toBe('Water · 8 fl oz');
     expect(describeEvent({ id: 'z', type: 'SLEEP', occurredAt: '', metadata: { asleepMinutes: 450 } } as any)).toBe('Sleep · 7h 30m');
     expect(describeEvent({ id: 'p', type: 'BRAIN_TRAINING', occurredAt: '', metadata: { game: 'wordPuzzle', score: 4 } } as any)).toBe('Daily word puzzle');
@@ -667,7 +669,7 @@ describe('activity history page', () => {
       drink('a', '2026-11-06T09:00:00Z'),
     ]);
     expect(rows.map((row) => row.key)).toEqual(['e', 's']);
-    expect(describeRow(rows[0]!.events)).toBe('Water · 750 mL');
+    expect(describeRow(rows[0]!.events, 'metric')).toBe('Water · 750 mL');
     // Added and taken back again: nothing to show.
     expect(historyRows([drink('y', '2026-11-06T18:25:00Z', -250), drink('x', '2026-11-06T18:24:00Z')])).toEqual([]);
   });

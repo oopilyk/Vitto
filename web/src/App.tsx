@@ -1,5 +1,5 @@
 import { useMemo, Fragment, useEffect, useState, type ReactNode } from "react";
-import {  isCareMoment, liveEvents, measurementSystemForLocale, unitsFor,type BodyProfile, type BrainTrainingMetadata, FOCUS_AREAS, type FocusArea, type HealthEvent, type MealAnalysis, type MealMetadata, PROFILE_SURVEY_DEFAULTS, PetHealthEngine, type PetReaction, type PetState, SupabaseRepository, type WorkoutMetadata, applyDelta, applyTimeDecay, calculateMacroTargets, calculateStreaks, createPet, errorMessage, estimateCaloriesBurned, getEventsForDay, getMealsForDay, getSession, isUsernameAvailable, mindScoreLabel, normalizeUsername, onAuthStateChange, usernameError, signInWithEmail, signOut, signUpWithEmail, sumMealMacros, withSurveyDefaults } from '@vitto/core';
+import {  isCareMoment, liveEvents, DEFAULT_MEASUREMENT_SYSTEM, unitsFor,type BodyProfile, type BrainTrainingMetadata, FOCUS_AREAS, type FocusArea, type HealthEvent, type MealAnalysis, type MealMetadata, PROFILE_SURVEY_DEFAULTS, PetHealthEngine, type PetReaction, type PetState, SupabaseRepository, type WorkoutMetadata, applyDelta, applyTimeDecay, calculateMacroTargets, calculateStreaks, createPet, errorMessage, estimateCaloriesBurned, getEventsForDay, getMealsForDay, getSession, isUsernameAvailable, mindScoreLabel, normalizeUsername, onAuthStateChange, usernameError, signInWithEmail, signOut, signUpWithEmail, sumMealMacros, withSurveyDefaults } from '@vitto/core';
 import { MockHealthDataProvider } from "./services/healthDataProvider";
 import { LocalRepository } from "./services/localRepository";
 import { MealCapture } from "./components/MealCapture";
@@ -15,13 +15,10 @@ import { FatSecretCredit } from "./components/FatSecretCredit";
 import { playCelebrationSound, playMealSound, playMunchSound } from "./services/mealFeedback";
 
 /**
- * Units start from the browser's locale, so a US visitor gets pounds and feet
- * without touching the toggle. A default, not a lock — the survey's Units
- * choice overrides it.
+ * Pounds and feet to start, wherever the visitor is (DEFAULT_MEASUREMENT_SYSTEM).
+ * A default, not a lock — the survey's Units choice overrides it.
  */
-const DEFAULT_UNITS = unitsFor(
-  measurementSystemForLocale(typeof navigator === 'undefined' ? undefined : navigator.language),
-);
+const DEFAULT_UNITS = unitsFor(DEFAULT_MEASUREMENT_SYSTEM);
 
 const repository = new LocalRepository();
 const engine = new PetHealthEngine();

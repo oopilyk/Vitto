@@ -202,6 +202,8 @@ describe('measurement system', () => {
 
   it('reads the system off the weight unit', () => {
     expect(measurementSystemOf({ weightUnit: 'kg' })).toBe('metric');
+    // A profile that never chose reads as the default, imperial.
+    expect(measurementSystemOf({} as never)).toBe('imperial');
     expect(measurementSystemOf({ weightUnit: 'lb' })).toBe('imperial');
   });
 

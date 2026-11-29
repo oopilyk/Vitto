@@ -33,7 +33,7 @@ const describeWorkout = (workout: Partial<WorkoutMetadata>): string => {
   return workout.durationMinutes ? `${title} · ${formatMinutes(workout.durationMinutes)}` : title;
 };
 
-export const describeEvent = (event: HealthEvent, system: MeasurementSystem = 'metric'): string => {
+export const describeEvent = (event: HealthEvent, system: MeasurementSystem = 'imperial'): string => {
   if (event.type === 'WORKOUT') return describeWorkout((event.metadata ?? {}) as Partial<WorkoutMetadata>);
   if (event.type === 'STEP_ACTIVITY') {
     // The day's count as of that sync.
@@ -99,7 +99,7 @@ const waterTotal = (events: readonly HealthEvent[]): number =>
     .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt))
     .reduce((total, event) => Math.max(0, total + waterMlOf(event)), 0);
 
-export const describeRow = (events: readonly HealthEvent[], system: MeasurementSystem = 'metric'): string =>
+export const describeRow = (events: readonly HealthEvent[], system: MeasurementSystem = 'imperial'): string =>
   events[0]!.type === 'HYDRATION' ? t('Water · {amount}', { amount: formatWater(waterTotal(events), system) }) : describeEvent(events[0]!, system);
 
 /** "Today", "Yesterday", or "Mon, Sep 28". */
@@ -163,7 +163,7 @@ export const changeable = (event: HealthEvent) => !FIXED.has(event.type);
 /** Everything logged, newest first, under a heading per day (from Profile). */
 export function ActivityHistoryScreen({
   events,
-  system = 'metric',
+  system = 'imperial',
   onClose,
   onEdit,
   onDelete,

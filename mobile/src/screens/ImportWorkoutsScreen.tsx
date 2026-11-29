@@ -56,8 +56,12 @@ export function ImportWorkoutsScreen({ unit, onImport, onClose }: Props) {
         type: ['text/csv', 'text/comma-separated-values', 'public.comma-separated-values-text', 'text/plain'],
         copyToCacheDirectory: true,
       });
-      if (picked.canceled || !picked.assets[0]) return;
-      const csv = await new File(picked.assets[0].uri).text();
+      const asset = picked.canceled ? undefined : picked.assets[0];
+      if (!asset) return;
+      // In a browser the picker hands over the browser's own file, and
+      // expo-file-system's File does not work there ("validatePath is not a
+      // function"); on a phone there is only the uri.
+      const csv = asset.file ? await asset.file.text() : await new File(asset.uri).text();
       setText(csv);
       read(csv, fileUnit);
     } catch (cause) {

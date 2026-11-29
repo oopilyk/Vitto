@@ -95,6 +95,8 @@ describe('workout import', () => {
     expect(matchExercise('Overhead Press (Barbell)')).toMatchObject({ name: 'Shoulder Press', muscleGroup: 'shoulders' });
     expect(matchExercise('Chin Up')).toMatchObject({ name: 'Chin Ups', bodyweight: true });
     expect(matchExercise('Bench Press (Smith Machine)')).toMatchObject({ name: 'Smith Machine Bench Press' });
+    expect(matchExercise('Incline Bench Press (Dumbbell)')).toMatchObject({ name: 'Incline Dumbbell Press' });
+    expect(matchExercise('Bench Press (Dumbbell)')).toMatchObject({ name: 'Dumbbell Bench Press' });
     expect(matchExercise('Zercher Squat')).toEqual({ name: 'Zercher Squat', muscleGroup: 'legs', bodyweight: false });
     expect(matchExercise('Mystery Move')).toMatchObject({ muscleGroup: 'other' });
   });

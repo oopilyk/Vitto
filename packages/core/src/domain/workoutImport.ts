@@ -253,8 +253,10 @@ export const matchExercise = (raw: string): { name: string; muscleGroup: string;
   const base = (paren ? paren[1]! : name).trim().toLowerCase().replace(/-/g, ' ');
   const equipment = paren ? paren[2]!.trim().toLowerCase() : '';
   const singular = (text: string) => text.replace(/s$/, '');
+  // "Incline Bench Press (Dumbbell)" is the library's "Incline Dumbbell Press".
+  const dumbbellPress = equipment === 'dumbbell' && /bench press$/.test(base) ? [base.replace(/(bench )?press$/, 'dumbbell press')] : [];
   const candidates = [
-    ...(EQUIPMENT_PREFIX.has(equipment) ? [`${equipment} ${base}`, `${equipment} ${ALIASES[base]?.toLowerCase() ?? ''}`.trim()] : []),
+    ...(EQUIPMENT_PREFIX.has(equipment) ? [`${equipment} ${base}`, ...dumbbellPress, `${equipment} ${ALIASES[base]?.toLowerCase() ?? ''}`.trim()] : []),
     base,
     ALIASES[base]?.toLowerCase(),
     ALIASES[singular(base)]?.toLowerCase(),

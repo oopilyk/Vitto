@@ -39,6 +39,21 @@ describe('importing workouts', () => {
     tree.unmount();
   });
 
+  it('reads the browser’s own file on the web, without expo-file-system', async () => {
+    const picker = jest.requireMock('expo-document-picker') as { getDocumentAsync: jest.Mock };
+    const { File } = jest.requireMock('expo-file-system') as { File: jest.Mock };
+    File.mockClear();
+    picker.getDocumentAsync.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'blob:x', file: { text: async () => CSV } }] });
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<ImportWorkoutsScreen unit="lb" onImport={jest.fn()} onClose={() => {}} />);
+    });
+    await press(tree, 'Choose CSV file');
+    expect(texts(tree)).toContain('2 workouts from Strong');
+    expect(File).not.toHaveBeenCalled();
+    tree.unmount();
+  });
+
   it('says so when the file is not a workout export', async () => {
     mockCsv.value = 'name,calories\nApple,95\n';
     let tree!: renderer.ReactTestRenderer;

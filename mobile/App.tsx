@@ -78,7 +78,7 @@ import { ScreenTimeScreen } from './src/screens/ScreenTimeScreen';
 import { RemindersScreen } from './src/screens/RemindersScreen';
 import { AppleHealthScreen } from './src/screens/AppleHealthScreen';
 import { ImportWorkoutsScreen, type ImportResult } from './src/screens/ImportWorkoutsScreen';
-import { importedWorkoutEvents, type WorkoutImport } from '@vitto/core';
+import { DEFAULT_MEASUREMENT_SYSTEM, importedWorkoutEvents, type WorkoutImport } from '@vitto/core';
 import { ActivityHistoryScreen } from './src/screens/ActivityHistoryScreen';
 import { EditMealScreen } from './src/screens/EditMealScreen';
 import { WeightScreen } from './src/screens/WeightScreen';
@@ -96,7 +96,6 @@ import { APPEARANCE_LABEL, AppearanceScreen } from './src/screens/AppearanceScre
 import { PetVoiceScreen } from './src/screens/PetVoiceScreen';
 import { WordPuzzleScreen } from './src/screens/WordPuzzleScreen';
 import { WorkoutScreen } from './src/screens/WorkoutScreen';
-import { deviceMeasurementSystem } from './src/services/deviceLocale';
 import { hasNativeUUID, randomUUID } from './src/services/uuid';
 import { lockWebViewport } from './src/web/lockWebViewport';
 import { colors, fonts, getColorScheme, layout, setActiveColorScheme, themedStyles } from './src/theme';
@@ -253,30 +252,29 @@ const SAVE_TIMEOUT_MESSAGE = t('Saving timed out. Check your connection.');
 const COMPANION_FRESH_MS = 6 * 60 * 60 * 1000;
 
 
+/** How far back the first Apple Health sync looks for weigh-ins, so the weight chart starts full. */
+const WEIGHT_HISTORY_DAYS = 365;
+
 /**
- * Units start from the device's locale, so an American phone opens the survey on
- * pounds and feet without anyone touching the toggle. Read once at module load;
- * it is only a starting point, and the survey's Units choice overrides it.
+ * Pounds and feet to start, wherever the phone is (DEFAULT_MEASUREMENT_SYSTEM):
+ * the survey's Units choice and Preferences change it.
  *
  * The body values are metric regardless — that is how they are stored — and are
  * onboarding-v2's more realistic starting figures rather than round numbers.
  */
-/** How far back the first Apple Health sync looks for weigh-ins, so the weight chart starts full. */
-const WEIGHT_HISTORY_DAYS = 365;
-
 const DEFAULT_PROFILE: BodyProfile = withMeasurementSystem(
   {
     age: 30,
     sex: 'other',
     heightCm: 173, // 5'8"
     weightKg: 73, // ~160 lb
-    heightUnit: 'cm',
-    weightUnit: 'kg',
+    heightUnit: 'ft',
+    weightUnit: 'lb',
     activity: 'moderate',
     goal: 'maintain',
     ...PROFILE_SURVEY_DEFAULTS,
   } as BodyProfile,
-  deviceMeasurementSystem(),
+  DEFAULT_MEASUREMENT_SYSTEM,
 );
 
 /** The Undo toast's line for a log taken back or changed: whole sentences, so each can be translated. */

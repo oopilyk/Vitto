@@ -110,6 +110,14 @@ export interface BodyProfile {
  */
 export type MeasurementSystem = 'metric' | 'imperial';
 
+/**
+ * What a new profile starts on, wherever the phone is: pounds and feet. The
+ * app's people are in the US, and guessing from the phone's region went wrong
+ * (see deviceLocale's history): a profile flipped to kilograms on its own.
+ * Metric is one tap away, at sign-up and in Preferences.
+ */
+export const DEFAULT_MEASUREMENT_SYSTEM: MeasurementSystem = 'imperial';
+
 /** The unit pair a system implies. The single source for "what does imperial mean". */
 export const unitsFor = (
   system: MeasurementSystem,
@@ -126,7 +134,7 @@ export const unitsFor = (
  */
 export const measurementSystemOf = (
   profile: Pick<BodyProfile, 'weightUnit'>,
-): MeasurementSystem => (profile.weightUnit === 'lb' ? 'imperial' : 'metric');
+): MeasurementSystem => (profile.weightUnit === 'kg' ? 'metric' : DEFAULT_MEASUREMENT_SYSTEM);
 
 /**
  * Countries that weigh people in pounds and measure them in feet.

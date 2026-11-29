@@ -215,9 +215,10 @@ export class SupabaseRepository {
       birthYear: data.birth_year ?? undefined,
       sex: data.sex,
       heightCm: data.height_cm,
-      heightUnit: data.height_unit === 'ft' ? 'ft' : 'cm',
+      // Unset reads as the default (imperial); only a stored 'cm'/'kg' is metric.
+      heightUnit: data.height_unit === 'cm' ? 'cm' : 'ft',
       weightKg: data.weight_kg,
-      weightUnit: data.weight_unit === 'lb' ? 'lb' : 'kg',
+      weightUnit: data.weight_unit === 'kg' ? 'kg' : 'lb',
       activity: data.activity,
       goal: data.goal,
       targetWeightKg: data.target_weight_kg ?? undefined,
