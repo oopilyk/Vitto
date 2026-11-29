@@ -21,7 +21,7 @@ import { canDictate, useDictation } from '../services/dictation';
 import { FatSecretCredit } from '../components/FatSecretCredit';
 import { GradeBadge, LogProgress, logHaptic } from '../components/logKit';
 import { SegmentedControl } from '../components/settingsKit';
-import { formatLocale, t, tn } from '../i18n';
+import { formatLocale, listOf, t, tn } from '../i18n';
 import { cacheSearch, cachedSearch, loadRecentFoods, localSuggestions, rememberFood } from '../services/foodSuggestions';
 import { colors, fonts, layout, text, themedStyles } from '../theme';
 import { RoomWindowSlot, useRoomKeyboardGap, useScrollToWindowOnLog } from '../petWorld/RoomPanel';
@@ -582,7 +582,7 @@ export function MealCaptureScreen({ onComplete, onFeedStart, onAnalyzingChange, 
         if (food.source !== 'estimate') rememberFood(food);
       });
       setDescribeText('');
-      setDescribeNote(meal.missed.length > 0 ? t('Could not work out {foods}. Add it from Search.', { foods: meal.missed.join(', ') }) : null);
+      setDescribeNote(meal.missed.length > 0 ? t('Could not work out {foods}. Add it from Search.', { foods: listOf(meal.missed) }) : null);
     } catch (cause) {
       setError(errorMessage(cause, t('Could not read that meal. Try again.')));
     } finally {
@@ -1470,7 +1470,7 @@ function AnalysisCard({ analysis, compact }: { analysis: MealAnalysis; compact?:
         </View>
         {sub ? <Text style={styles.compactSub} numberOfLines={1}>{sub}</Text> : null}
         {effects.length > 0 ? (
-          <View style={[styles.effectRow, { marginTop: 0 }]} accessibilityLabel={t('Effects: {effects}', { effects: effects.map((e) => t(e.label)).join(', ') })}>
+          <View style={[styles.effectRow, { marginTop: 0 }]} accessibilityLabel={t('Effects: {effects}', { effects: listOf(effects.map((e) => t(e.label))) })}>
             {effects.map((effect) => (
               <View key={effect.id} style={styles.effectChip}>
                 <Text style={styles.effectChipLabel}>{t(effect.label).toUpperCase()}</Text>
@@ -1521,7 +1521,7 @@ function AnalysisCard({ analysis, compact }: { analysis: MealAnalysis; compact?:
           <Text style={styles.subMacros}>{describeSubMacros(analysis.macros)}</Text>
         ) : null}
         {effects.length > 0 ? (
-          <View style={styles.effectRow} accessibilityLabel={t('Effects: {effects}', { effects: effects.map((e) => t(e.label)).join(', ') })}>
+          <View style={styles.effectRow} accessibilityLabel={t('Effects: {effects}', { effects: listOf(effects.map((e) => t(e.label))) })}>
             {effects.map((effect) => (
               <View key={effect.id} style={styles.effectChip}>
                 <Text style={styles.effectChipLabel}>{t(effect.label).toUpperCase()}</Text>

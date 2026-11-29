@@ -389,22 +389,26 @@ export function PetStatsScreen({ pet, events, onClose, onShare, onChooseForm, wo
               {t("Today's best mind score: {score}", { score: bestMindScore || '—' })}
             </Text>
           </View>
-          {/* English only: the puzzle is not offered in other languages, so neither are its facts. */}
+          {/* Only where the puzzle is offered (see wordPuzzleAvailable). */}
           {wordPuzzleAvailable() ? (
           <View style={styles.moodRow}>
             <Text style={styles.moodValue}>
-              Today's word puzzle: {todaysWordPuzzle ? todaysWordPuzzle.metadata.score : wordPuzzleStarted ? 'in progress' : 'not played yet'}
+              {todaysWordPuzzle
+                ? t("Today's word puzzle: {score}", { score: todaysWordPuzzle.metadata.score })
+                : wordPuzzleStarted
+                  ? t("Today's word puzzle: in progress")
+                  : t("Today's word puzzle: not played yet")}
             </Text>
             {todaysWordPuzzle ? (
               <Text style={styles.moodHint}>
                 {todaysWordPuzzle.metadata.correct > 0
-                  ? `Solved in ${todaysWordPuzzle.metadata.roundOutcomes?.[0]?.guessesUsed ?? '?'} guesses.`
-                  : 'Not solved today.'}
+                  ? t('Solved in {guesses} guesses.', { guesses: todaysWordPuzzle.metadata.roundOutcomes?.[0]?.guessesUsed ?? '?' })
+                  : t('Not solved today.')}
               </Text>
             ) : null}
             <View style={styles.facts}>
-              <Fact label="word puzzle streak" value={String(wordPuzzleDays.currentStreak)} />
-              <Fact label="longest run" value={String(wordPuzzleDays.longestStreak)} />
+              <Fact label={t('word puzzle streak')} value={String(wordPuzzleDays.currentStreak)} />
+              <Fact label={tx('the longest streak of days', 'longest run')} value={String(wordPuzzleDays.longestStreak)} />
             </View>
           </View>
           ) : null}

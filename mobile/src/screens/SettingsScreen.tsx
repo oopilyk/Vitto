@@ -7,6 +7,7 @@ import { LEGAL_LINKS } from '../services/billingService';
 import { VOICE_STYLES } from '../services/petVoice';
 import { colors, themedStyles } from '../theme';
 import { getLocale, petSpeechAvailable, t, tn, tx } from '../i18n';
+import { chooseLanguage, LANGUAGE_NAME } from '../i18n/chooseLanguage';
 
 interface Props {
   profile: BodyProfile;
@@ -80,7 +81,6 @@ const showCredits = () => (Platform.OS === 'web' ? window.alert(`${t('Credits')}
 const CARE_AREA_LABEL: Record<CareArea, string> = { nutrition: t('Food'), training: t('Workouts'), movement: t('Steps'), mind: t('Mind games') };
 
 /** Each language's own name for itself, as iOS lists them: never translated. */
-const LANGUAGE_NAME: Record<Locale, string> = { en: 'English', es: 'Español', 'zh-Hans': '简体中文' };
 
 /** "Everything", or the areas that are on: "Workouts, Steps". */
 const careAreasSummary = (areas: readonly CareArea[] | undefined) => {
@@ -224,16 +224,8 @@ export function SettingsScreen({
         {petSpeechAvailable() && voiceOn && !voiceLocked && petVoice && onOpenPetVoice ? (
           <NavRow title={t('Voice')} value={VOICE_STYLES[petVoice].label} onPress={onOpenPetVoice} testID="pet-voice-choice" />
         ) : null}
-        {/* iOS keeps an app's language in the system Settings app, and restarts the app when it changes. */}
-        {Platform.OS !== 'web' ? (
-          <NavRow
-            title={t('Language')}
-            value={LANGUAGE_NAME[getLocale()]}
-            hint={t('Change the language in your phone’s Settings.')}
-            onPress={() => void Linking.openSettings().catch(() => undefined)}
-            testID="open-language"
-          />
-        ) : null}
+        {/* Chosen here (see chooseLanguage); the same setting as Settings > Vitto > Language. */}
+        <NavRow title={t('Language')} value={LANGUAGE_NAME[getLocale()]} onPress={chooseLanguage} testID="open-language" />
       </NavGroup>
 
       {/* Always reachable, not only next to a purchase: App Review asks for both. */}

@@ -68,6 +68,7 @@ export * from './domain/countryGuess';
 export * from './domain/fourCorners';
 export * from './domain/petJeopardy';
 export * from './domain/workout';
+export * from './domain/workoutImport';
 export * from './domain/carePartners';
 export * from './domain/ids';
 export * from './config';

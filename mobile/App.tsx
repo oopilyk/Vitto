@@ -77,6 +77,8 @@ import { EditProfileScreen } from './src/screens/EditProfileScreen';
 import { ScreenTimeScreen } from './src/screens/ScreenTimeScreen';
 import { RemindersScreen } from './src/screens/RemindersScreen';
 import { AppleHealthScreen } from './src/screens/AppleHealthScreen';
+import { ImportWorkoutsScreen, type ImportResult } from './src/screens/ImportWorkoutsScreen';
+import { importedWorkoutEvents, type WorkoutImport } from '@vitto/core';
 import { ActivityHistoryScreen } from './src/screens/ActivityHistoryScreen';
 import { EditMealScreen } from './src/screens/EditMealScreen';
 import { WeightScreen } from './src/screens/WeightScreen';
@@ -174,6 +176,7 @@ type RootStackParamList = {
   ScreenTime: undefined;
   Reminders: undefined;
   AppleHealth: undefined;
+  ImportWorkouts: undefined;
   ActivityHistory: undefined;
   LiftProgress: { from?: 'Today' } | undefined;
   // The Today cards' "Trends & averages".
@@ -258,6 +261,9 @@ const COMPANION_FRESH_MS = 6 * 60 * 60 * 1000;
  * The body values are metric regardless — that is how they are stored — and are
  * onboarding-v2's more realistic starting figures rather than round numbers.
  */
+/** How far back the first Apple Health sync looks for weigh-ins, so the weight chart starts full. */
+const WEIGHT_HISTORY_DAYS = 365;
+
 const DEFAULT_PROFILE: BodyProfile = withMeasurementSystem(
   {
     age: 30,
@@ -2730,6 +2736,50 @@ function VittoApp() {
     await persistProfile({ ...profile, [proposal.setting]: proposal.value });
   };
 
+  /**
+   * History from elsewhere (Apple Health weigh-ins, another app's workouts),
+   * saved straight to the log: never through the pet engine, so it pays out no
+   * XP or coins, and in one batch rather than an insert each.
+   */
+  const saveHistory = async (added: HealthEvent[]) => {
+    if (added.length === 0) return;
+    if (isSupabaseConfigured && session) await remoteRepository.saveEvents(added);
+    await repository.saveEvents(added);
+    setEvents((current) => [...added, ...current].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)));
+  };
+
+  /**
+   * Weigh-ins from Apple Health: a year back the first time, then from the
+   * newest one already brought in. The profile's weight follows a reading newer
+   * than any weigh-in Vitto has, as it does for one typed in.
+   */
+  const importHealthWeights = async (knownExternalIds: ReadonlySet<string>) => {
+    if (!stepsProvider.getNewWeights) return;
+    const imported = events.filter((event) => event.type === 'BODY_WEIGHT' && event.source === 'healthkit');
+    const newestImported = newestOccurredAt(imported);
+    const yearAgo = Date.now() - WEIGHT_HISTORY_DAYS * 24 * 60 * 60 * 1000;
+    const since = new Date(Math.max(yearAgo, newestImported ? new Date(newestImported).getTime() : yearAgo));
+    const weights = await stepsProvider.getNewWeights(userId, since, knownExternalIds);
+    if (weights.length === 0) return;
+    const newestBefore = weighIns(events).at(-1);
+    await saveHistory(weights);
+    const newest = weights.at(-1)!;
+    if (!newestBefore || newest.occurredAt > newestBefore.at) updateProfile('weightKg', newest.metadata.kg);
+  };
+
+  /**
+   * Another app's workout history (see ImportWorkoutsScreen). Already-imported
+   * sessions are looked up on the server too, not just in the events in memory
+   * (the newest 2000), so the same file twice never doubles an old workout.
+   */
+  const importWorkouts = async (imported: WorkoutImport): Promise<ImportResult> => {
+    const known = new Set(getKnownHealthKitExternalIds(events));
+    if (isSupabaseConfigured && session) for (const id of await remoteRepository.loadImportedWorkoutIds()) known.add(id);
+    const added = importedWorkoutEvents(userId, imported, known);
+    await saveHistory(added);
+    return { added: added.length, alreadyThere: imported.workouts.length - added.length };
+  };
+
   const syncAppleHealth = async () => {
     if (!pet) return;
     setIsSyncingAppleHealth(true);
@@ -2762,6 +2812,8 @@ function VittoApp() {
         // eslint-disable-next-line no-await-in-loop
         await recordEvent(event);
       }
+      // A weigh-in is body data, not care: after the care moments, outside the engine.
+      await importHealthWeights(knownExternalIds);
       setError(null);
     } catch (cause) {
       setError(errorMessage(cause, t('Could not sync Apple Health.')));
@@ -3588,6 +3640,7 @@ function VittoApp() {
               onOpenReminders={() => navigation.navigate('Reminders')}
               appleHealthStatus={Platform.OS === 'ios' ? (isAppleHealthConnected ? 'connected' : 'disconnected') : undefined}
               onOpenAppleHealth={() => navigation.navigate('AppleHealth')}
+              onOpenImport={() => navigation.navigate('ImportWorkouts')}
               onOpenHistory={() => navigation.navigate('ActivityHistory')}
               onOpenWeight={() => navigation.navigate('Weight')}
               onOpenLiftProgress={() => navigation.navigate('LiftProgress')}
@@ -3637,6 +3690,11 @@ function VittoApp() {
               }}
               onClose={() => navigation.goBack()}
             />
+          )}
+        </RootStack.Screen>
+        <RootStack.Screen name="ImportWorkouts">
+          {({ navigation }) => (
+            <ImportWorkoutsScreen unit={profile.weightUnit} onImport={importWorkouts} onClose={() => navigation.goBack()} />
           )}
         </RootStack.Screen>
         <RootStack.Screen name="AppleHealth">

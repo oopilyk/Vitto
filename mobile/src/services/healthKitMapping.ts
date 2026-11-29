@@ -7,6 +7,7 @@ import {
   type StepMetadata,
   toDateKey,
   toMealAnalysis,
+  type WeightMetadata,
   type WorkoutMetadata,
 } from '@vitto/core';
 import { msg } from '../i18n';
@@ -295,6 +296,30 @@ export const mapSleepNight = (userId: string, night: SleepNight): HealthEvent<Sl
   },
 });
 
+export interface RawWeightSample {
+  uuid?: string;
+  /** In kilograms (the query asks for kg). */
+  kg: number;
+  startDate: Date;
+}
+
+/**
+ * A weigh-in from Apple Health (a smart scale, another weight app). Rounded
+ * like one typed in; anything outside what a person can weigh is dropped as a
+ * bad reading. Never run through the pet engine (see weightLog).
+ */
+export const mapWeightSample = (userId: string, sample: RawWeightSample): HealthEvent<WeightMetadata> | null => {
+  if (!Number.isFinite(sample.kg) || sample.kg < 20 || sample.kg > 400) return null;
+  return {
+    id: newId(),
+    userId,
+    occurredAt: sample.startDate.toISOString(),
+    type: 'BODY_WEIGHT',
+    source: 'healthkit',
+    metadata: { kg: Math.round(sample.kg * 100) / 100, ...(sample.uuid ? { externalId: sample.uuid } : {}) },
+  };
+};
+
 export const getKnownHealthKitExternalIds = (events: HealthEvent[]): Set<string> => {
   const ids = new Set<string>();
   for (const event of events) {
@@ -306,6 +331,9 @@ export const getKnownHealthKitExternalIds = (events: HealthEvent[]): Set<string>
       if (externalId) ids.add(externalId);
     } else if (event.type === 'SLEEP') {
       const externalId = (event.metadata as SleepMetadata).externalId;
+      if (externalId) ids.add(externalId);
+    } else if (event.type === 'BODY_WEIGHT') {
+      const externalId = (event.metadata as WeightMetadata).externalId;
       if (externalId) ids.add(externalId);
     }
   }

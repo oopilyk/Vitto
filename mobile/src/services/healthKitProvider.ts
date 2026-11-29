@@ -9,13 +9,14 @@ import {
   requestAuthorization,
   WorkoutActivityType,
 } from '@kingstinct/react-native-healthkit';
-import type { HealthEvent, MealMetadata, ScreenTimeMetadata, SleepMetadata, StepMetadata, WorkoutMetadata } from '@vitto/core';
+import type { HealthEvent, MealMetadata, ScreenTimeMetadata, SleepMetadata, StepMetadata, WeightMetadata, WorkoutMetadata } from '@vitto/core';
 import type { HealthDataProvider } from './healthDataProvider';
 import {
   excludeKnownExternalIds,
   groupSleepSegmentsIntoNights,
   mapSleepNight,
   mapStepSample,
+  mapWeightSample,
   mapWorkoutSample,
   reconstructMealsFromNutrientSamples,
 } from './healthKitMapping';
@@ -59,6 +60,7 @@ const DIETARY_SUGAR = 'HKQuantityTypeIdentifierDietarySugar' as const;
 const DIETARY_SATURATED_FAT = 'HKQuantityTypeIdentifierDietaryFatSaturated' as const;
 const DIETARY_SODIUM = 'HKQuantityTypeIdentifierDietarySodium' as const;
 const SLEEP_ANALYSIS = 'HKCategoryTypeIdentifierSleepAnalysis' as const;
+const BODY_MASS = 'HKQuantityTypeIdentifierBodyMass' as const;
 
 const byOccurredAtAscending = (a: HealthEvent<unknown>, b: HealthEvent<unknown>) =>
   a.occurredAt.localeCompare(b.occurredAt);
@@ -81,6 +83,7 @@ const READ_TYPES = [
   DIETARY_SATURATED_FAT,
   DIETARY_SODIUM,
   SLEEP_ANALYSIS,
+  BODY_MASS,
 ] as const;
 
 export class HealthKitProvider implements HealthDataProvider {
@@ -269,6 +272,24 @@ export class HealthKitProvider implements HealthDataProvider {
     );
     return excludeKnownExternalIds(nights, knownExternalIds)
       .map((night) => mapSleepNight(userId, night))
+      .sort(byOccurredAtAscending);
+  }
+
+  async getNewWeights(
+    userId: string,
+    since: Date,
+    knownExternalIds: ReadonlySet<string>,
+  ): Promise<HealthEvent<WeightMetadata>[]> {
+    this.assertAuthorized();
+    const samples = await queryQuantitySamples(BODY_MASS, {
+      filter: { date: { startDate: since } },
+      limit: 0,
+      ascending: true,
+      unit: 'kg',
+    });
+    return excludeKnownExternalIds(samples, knownExternalIds)
+      .map((sample) => mapWeightSample(userId, { uuid: sample.uuid, kg: sample.quantity, startDate: sample.startDate }))
+      .filter((event): event is HealthEvent<WeightMetadata> => event !== null)
       .sort(byOccurredAtAscending);
   }
 

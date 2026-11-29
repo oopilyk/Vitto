@@ -56,6 +56,11 @@ export interface WorkoutMetadata {
   exercises?: WorkoutExercise[];
   notes?: string;
   stats?: WorkoutStats;
+  /**
+   * Brought over from another app's export (see workoutImport). History, not
+   * care: saved straight to the log, never run through the pet engine.
+   */
+  importedFrom?: 'strong' | 'hevy' | 'csv';
 }
 
 /** What a set's `weight` number means. Matches `BodyProfile['weightUnit']`. */

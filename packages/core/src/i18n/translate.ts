@@ -156,15 +156,19 @@ export const tParts = (source: string, params?: Params): ({ text: string } | { s
   return parts;
 };
 
+/** Items in a row, with the comma the app's language uses between them (", " in English and Spanish, "、" in Chinese). */
+export const listOf = (items: readonly string[]): string => items.join(tx('between the items of a list', ', '));
+
 /** Whether the app's language is written without spaces between words (Chinese): for layout that counts characters. */
 export const isCjk = (): boolean => getLocale() === 'zh-Hans';
 
 /**
- * The daily word puzzle is five-letter English words, so it is only offered in
- * English: every way into it (the Mind hub, Today's goals, its stats and
- * reminders) asks this first.
+ * Whether the daily word puzzle (and Word Garden) is offered. Both are built on
+ * English words; they are offered in every language, as English word games,
+ * and every way into them still asks this, so they can be switched off for a
+ * language in one place.
  */
-export const wordPuzzleAvailable = (): boolean => getLocale() === 'en';
+export const wordPuzzleAvailable = (): boolean => true;
 
 /**
  * The pet's spoken voice has English voices only, and reads other languages

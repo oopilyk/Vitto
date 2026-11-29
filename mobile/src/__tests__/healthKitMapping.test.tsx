@@ -5,6 +5,7 @@ import {
   groupSleepSegmentsIntoNights,
   mapSleepNight,
   mapStepSample,
+  mapWeightSample,
   mapWorkoutSample,
   reconstructMealsFromNutrientSamples,
 } from '../services/healthKitMapping';
@@ -294,5 +295,24 @@ describe('mapSleepNight', () => {
     });
     const known = getKnownHealthKitExternalIds([event as HealthEvent<SleepMetadata>]);
     expect(known.has('night-1')).toBe(true);
+  });
+});
+
+describe('weigh-ins from Apple Health', () => {
+  it('maps a body-mass sample to a weigh-in, and drops impossible readings', () => {
+    const at = new Date('2026-11-01T07:00:00Z');
+    expect(mapWeightSample('u1', { uuid: 'w1', kg: 81.234, startDate: at })).toMatchObject({
+      type: 'BODY_WEIGHT',
+      source: 'healthkit',
+      occurredAt: at.toISOString(),
+      metadata: { kg: 81.23, externalId: 'w1' },
+    });
+    expect(mapWeightSample('u1', { uuid: 'w2', kg: 3, startDate: at })).toBeNull();
+    expect(mapWeightSample('u1', { uuid: 'w3', kg: Number.NaN, startDate: at })).toBeNull();
+  });
+
+  it('remembers imported weigh-ins so a sync never brings one in twice', () => {
+    const event = mapWeightSample('u1', { uuid: 'w1', kg: 80, startDate: new Date() })!;
+    expect(getKnownHealthKitExternalIds([event as HealthEvent])).toEqual(new Set(['w1']));
   });
 });

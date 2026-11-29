@@ -66,6 +66,8 @@ interface Props {
   /** Omitted entirely on platforms with no HealthKit provider (Android, web). */
   appleHealthStatus?: 'disconnected' | 'connected';
   onOpenAppleHealth?: () => void;
+  /** Workout history from Strong or Hevy. */
+  onOpenImport?: () => void;
   onOpenHistory?: () => void;
   /** Body weight over time (WeightScreen). */
   onOpenWeight?: () => void;
@@ -162,6 +164,7 @@ export function ProfileScreen({
   onOpenReminders,
   appleHealthStatus,
   onOpenAppleHealth,
+  onOpenImport,
   onOpenHistory,
   onOpenWeight,
   onOpenLiftProgress,
@@ -415,6 +418,9 @@ export function ProfileScreen({
                 onPress={onOpenAppleHealth}
                 testID="open-apple-health"
               />
+            ) : null}
+            {onOpenImport ? (
+              <NavRow title={t('Import workouts')} value={t('Strong, Hevy')} onPress={onOpenImport} testID="open-import" />
             ) : null}
             {onOpenWeight ? (
               <NavRow

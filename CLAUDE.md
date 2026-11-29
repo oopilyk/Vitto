@@ -39,6 +39,30 @@ Before making changes, inspect the relevant existing code and follow current pro
 9. Prefer strong typing and shared TypeScript types where appropriate.
 10. Run relevant tests/type checks before declaring work complete.
 
+## Languages
+
+Vitto is shown in English, Spanish (`es`) and Simplified Chinese (`zh-Hans`).
+The rules are in [packages/core/src/i18n/README.md](packages/core/src/i18n/README.md);
+read it before adding or changing any text a person can see.
+
+- Write the English in place, inside `t()`, `tn()`, `tx()` or `tRich()`. The
+  English is the key; `es.json` and `zh-Hans.json` in `packages/core/src/i18n`
+  hold the translations.
+- Every new or changed string needs both translations in the same change:
+  `node scripts/i18n.mjs check --list` names what is missing, and the core
+  test suite fails until it is filled in. Follow
+  [GLOSSARY.md](packages/core/src/i18n/GLOSSARY.md) for tone and fixed terms.
+- Never translate a value that is stored, compared or sent to the server
+  (exercise names, ids, tags): mark it with `msg()` and translate where it is
+  drawn.
+- `packages/core/src/companion` is copied to the server and cannot import
+  `i18n`; the pet's AI is told the app's language through `LifeContext.language`.
+- The language is the phone's (iOS: Settings > Vitto > Language). The word
+  games and the pet's spoken voice are English only and hidden elsewhere
+  (`wordPuzzleAvailable`, `petSpeechAvailable`).
+- Spanish runs a third longer than English and Chinese has no pixel-font
+  glyphs: check a changed screen in all three languages (README, "Checking").
+
 ## HealthKit Integration — Status (as of 2026-09-02)
 
 Full design/architecture doc: [mobile/HEALTHKIT.md](mobile/HEALTHKIT.md). This

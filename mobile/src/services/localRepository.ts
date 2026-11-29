@@ -95,6 +95,18 @@ export class LocalRepository {
     );
   }
 
+  /**
+   * Many at once, newest first like the rest of the list. Merged by date rather
+   * than put in front: an import of old history must not push this week's
+   * events past the cap.
+   */
+  async saveEvents(added: HealthEvent[]): Promise<void> {
+    if (added.length === 0) return;
+    const events = await this.loadEvents();
+    const merged = [...added, ...events].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+    await AsyncStorage.setItem(eventKey, JSON.stringify(merged.slice(0, MAX_STORED_EVENTS)));
+  }
+
   /** Replace an existing event in place (same id) — used to keep one step
    *  snapshot per day instead of appending on every re-sync. */
   async replaceEvent(event: HealthEvent): Promise<void> {

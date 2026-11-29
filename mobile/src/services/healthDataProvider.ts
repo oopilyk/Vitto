@@ -1,4 +1,4 @@
-import { type HealthEvent, type MealMetadata, newId, type ScreenTimeMetadata, type SleepMetadata, type StepMetadata, type WorkoutMetadata } from '@vitto/core';
+import { type HealthEvent, type MealMetadata, newId, type ScreenTimeMetadata, type SleepMetadata, type StepMetadata, type WeightMetadata, type WorkoutMetadata } from '@vitto/core';
 
 /**
  * A source of real-world activity data — steps, workouts, meals — that can feed
@@ -49,6 +49,15 @@ export interface HealthDataProvider {
     since: Date,
     knownExternalIds: ReadonlySet<string>,
   ): Promise<HealthEvent<SleepMetadata>[]>;
+  /**
+   * Weigh-ins (BODY_WEIGHT) since `since`, oldest first, leaving out any whose
+   * external id is known. Optional: a provider without it imports no weight.
+   */
+  getNewWeights?(
+    userId: string,
+    since: Date,
+    knownExternalIds: ReadonlySet<string>,
+  ): Promise<HealthEvent<WeightMetadata>[]>;
   /**
    * Today's total screen time as one SCREEN_TIME event, or `null` when the
    * platform cannot say. Only Android can (UsageStatsManager); iOS never

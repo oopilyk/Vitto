@@ -1,4 +1,5 @@
 import { Platform, StyleSheet } from 'react-native';
+import { isCjk } from '@vitto/core';
 
 export type ColorScheme = 'light' | 'dark';
 /** What the user picked in Settings > Appearance. `system` follows the phone. */
@@ -163,7 +164,7 @@ export function themedStyles<T extends StyleSheet.NamedStyles<T> | StyleSheet.Na
   factory: () => T & StyleSheet.NamedStyles<any>,
 ): T {
   const sheets: Partial<Record<ColorScheme, T>> = {};
-  const current = (): T => (sheets[activeScheme] ??= StyleSheet.create(factory()));
+  const current = (): T => (sheets[activeScheme] ??= StyleSheet.create(forLanguage(factory())));
   return new Proxy({} as T, {
     get: (_target, key) => (current() as Record<string | symbol, unknown>)[key],
     has: (_target, key) => key in (current() as object),
@@ -174,6 +175,51 @@ export function themedStyles<T extends StyleSheet.NamedStyles<T> | StyleSheet.Na
     },
   });
 }
+
+const PIXEL_FACE = 'Jersey10_400Regular';
+/** The rounded face's weights (onboarding, sign-in), as the system face's. */
+const ROUNDED_WEIGHT: Record<string, '400' | '500' | '600' | '700'> = {
+  Rubik_400Regular: '400',
+  Rubik_500Medium: '500',
+  Rubik_600SemiBold: '600',
+  Rubik_700Bold: '700',
+};
+/** The pixel face draws about a fifth smaller than a system face at the same size. */
+const PIXEL_TO_SYSTEM = 0.8;
+/** Tracking that opens up a Latin eyebrow pulls Chinese characters apart. */
+const MAX_CJK_TRACKING = 1;
+
+/**
+ * A sheet as the app's language needs it. Only Chinese changes anything: the
+ * pixel and rounded faces have no Chinese glyphs, so the system face would
+ * stand in glyph by glyph anyway, at the pixel face's inflated sizes and with
+ * no say over its weight. Here the system face is chosen outright, at the size
+ * and weight that look like the design, and wide letter-spacing is reined in.
+ * Every other language gets the sheet exactly as written.
+ */
+const forLanguage = <T extends StyleSheet.NamedStyles<any>>(sheet: T): T => {
+  if (!isCjk()) return sheet;
+  const out: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(sheet)) {
+    const style = value as { fontFamily?: string; fontSize?: number; fontWeight?: string; letterSpacing?: number; lineHeight?: number } | null;
+    if (!style || typeof style !== 'object' || Array.isArray(style)) {
+      out[name] = value;
+      continue;
+    }
+    const next = { ...style };
+    if (style.fontFamily === PIXEL_FACE) {
+      next.fontFamily = fonts.ui;
+      if (typeof style.fontSize === 'number') next.fontSize = Math.round(style.fontSize * PIXEL_TO_SYSTEM);
+      next.fontWeight = style.fontWeight ?? '600';
+    } else if (style.fontFamily && style.fontFamily in ROUNDED_WEIGHT) {
+      next.fontFamily = fonts.ui;
+      next.fontWeight = ROUNDED_WEIGHT[style.fontFamily];
+    }
+    if (typeof style.letterSpacing === 'number' && style.letterSpacing > MAX_CJK_TRACKING) next.letterSpacing = MAX_CJK_TRACKING;
+    out[name] = next;
+  }
+  return out as T;
+};
 
 /**
  * The pet world's own palette — warm parchment surfaces, warm dark-brown

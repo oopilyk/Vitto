@@ -295,15 +295,24 @@ describe('settings menu', () => {
     tree.unmount();
   });
 
-  it("names the app's language, and opens the phone's Settings to change it", () => {
-    const { Linking } = require('react-native');
-    const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+  it("names the app's language, and switches it from a list of the app's languages", () => {
+    const { ActionSheetIOS, DevSettings, Settings } = require('react-native');
+    const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
+    const set = jest.spyOn(Settings, 'set').mockImplementation(() => undefined);
+    const reload = jest.spyOn(DevSettings, 'reload').mockImplementation(() => undefined);
     const tree = renderMenu();
     const row = byLabel(tree, 'Language')!;
     expect(row.findAllByType(Text).some((node: any) => node.props.children === 'English')).toBe(true);
     act(() => row.props.onPress());
-    expect(open).toHaveBeenCalledTimes(1);
-    open.mockRestore();
+    const [options, choose] = sheet.mock.calls[0] as [{ options: string[] }, (index: number) => void];
+    // Each language in its own name.
+    expect(options.options).toEqual(['English', 'Español', '简体中文', 'Cancel']);
+    // Picking the one already on changes nothing; another is written where iOS keeps the app's language.
+    choose(0);
+    expect(set).not.toHaveBeenCalled();
+    choose(1);
+    expect(set).toHaveBeenCalledWith({ AppleLanguages: ['es'] });
+    [sheet, set, reload].forEach((spy) => spy.mockRestore());
     tree.unmount();
   });
 });

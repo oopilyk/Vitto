@@ -29,6 +29,7 @@ Import them from `'../i18n'` (adjust the path) in `mobile/src`, from
 | `tx('one set of an exercise', 'Set')` | an English word that means two things; the first argument tells the translator which |
 | `tRich('Free, then {price}', { price: <Text style={bold}>{price}</Text> })` | a sentence with a styled or tappable part inside it |
 | `msg('Bench Press')` | marks a stored value for translation without translating it (see "Stored values") |
+| `listOf(names)` | joins items with the language's own list comma (`, ` or `、`) |
 | `formatLocale()` | the locale argument for `toLocaleDateString`, `toLocaleString` and `Intl.*` |
 
 The string argument must be a plain literal written in the call (single quotes,

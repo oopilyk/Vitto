@@ -1,4 +1,4 @@
-import { msg } from '../i18n';
+import { getLocale, msg, type Locale } from '../i18n';
 
 /**
  * The countries the guessing game can draw. Coordinates are rough geographic
@@ -33,7 +33,14 @@ const c = (
   aliases?: readonly string[],
 ): Country => (aliases ? { code, name, capital, continent, lat, lon, aliases } : { code, name, capital, continent, lat, lon });
 
-export const COUNTRIES: readonly Country[] = [
+/**
+ * Entries left out of the game in a given language. In Simplified Chinese the
+ * list is read by people in mainland China, where an app that presents Taiwan
+ * as a country to guess is removed from the App Store.
+ */
+const LEFT_OUT: Partial<Record<Locale, readonly string[]>> = { 'zh-Hans': ['TW'] };
+
+const ALL_COUNTRIES: readonly Country[] = [
   // Africa
   c('DZ', msg('Algeria'), msg('Algiers'), 'Africa', 28, 3),
   c('AO', msg('Angola'), msg('Luanda'), 'Africa', -12.5, 18.5),
@@ -184,3 +191,5 @@ export const COUNTRIES: readonly Country[] = [
   c('TO', msg('Tonga'), msg("Nuku'alofa"), 'Oceania', -21.2, -175.2),
   c('VU', msg('Vanuatu'), msg('Port Vila'), 'Oceania', -16, 167),
 ];
+
+export const COUNTRIES: readonly Country[] = ALL_COUNTRIES.filter((country) => !(LEFT_OUT[getLocale()] ?? []).includes(country.code));

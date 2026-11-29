@@ -46,7 +46,7 @@ import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { startRest, stopRest } from '../services/restTimer';
 import { clearWorkoutDraft, loadWorkoutDraft, resumedStartedAt, saveWorkoutDraft } from '../services/workoutDraft';
 import { colors, fonts, layout, text, themedStyles } from '../theme';
-import { formatLocale, msg, t, tn, tx } from '../i18n';
+import { formatLocale, listOf, msg, t, tn, tx } from '../i18n';
 import { RoomWindowSlot, useRoomKeyboardGap, useScrollToWindowOnLog } from '../petWorld/RoomPanel';
 
 interface Props {
@@ -1077,7 +1077,7 @@ export function WorkoutScreen({
     }
     const template = templates.find((candidate) => candidate.id === day.templateId);
     if (!template) return null;
-    const preview = template.exercises.slice(0, 3).map((exercise) => t(exercise.name)).join(', ');
+    const preview = listOf(template.exercises.slice(0, 3).map((exercise) => t(exercise.name)));
     const more = template.exercises.length - 3;
     return (
       <View key={template.id} style={styles.routineRowWrap}>
@@ -1404,7 +1404,7 @@ export function WorkoutScreen({
                   <View style={{ flex: 1 }}>
                     <Text style={styles.todayName} numberOfLines={1}>{t(todayTemplate.name)}</Text>
                     <Text style={styles.routinePreview} numberOfLines={1}>
-                      {todayTemplate.exercises.map((exercise) => t(exercise.name)).join(', ')}
+                      {listOf(todayTemplate.exercises.map((exercise) => t(exercise.name)))}
                     </Text>
                   </View>
                   <View style={styles.todayStart}>
@@ -1447,7 +1447,7 @@ export function WorkoutScreen({
                       <View style={{ flex: 1 }}>
                         <Text style={styles.routineName} numberOfLines={1}>{t(template.name)}</Text>
                         <Text style={styles.routinePreview} numberOfLines={1}>
-                          {template.exercises.map((exercise) => t(exercise.name)).join(', ')}
+                          {listOf(template.exercises.map((exercise) => t(exercise.name)))}
                         </Text>
                       </View>
                       <View style={styles.goPill}>
@@ -1693,7 +1693,7 @@ export function WorkoutScreen({
                       <View style={{ flex: 1 }}>
                         <Text style={styles.todayName} numberOfLines={1}>{t(rotation.template.name)}</Text>
                         <Text style={styles.routinePreview} numberOfLines={2}>
-                          {rotation.template.exercises.map((exercise) => t(exercise.name)).join(', ')}
+                          {listOf(rotation.template.exercises.map((exercise) => t(exercise.name)))}
                         </Text>
                       </View>
                       <View style={styles.todayStart}>
@@ -1924,9 +1924,9 @@ export function WorkoutScreen({
               ) : (
                 <>
                   <View style={[styles.setHead, narrow && styles.setGapNarrow]}>
-                    <Text style={[styles.setHeadLabel, styles.setIndex, narrow && styles.setIndexNarrow]}>{tx('one set of an exercise', 'SET')}</Text>
+                    <Text style={[styles.setHeadLabel, styles.setIndex, narrow && styles.setIndexNarrow]} numberOfLines={1}>{tx('one set of an exercise', 'SET')}</Text>
                     {exercise.sets.some((set) => set.previous) ? (
-                      <Text style={[styles.setHeadLabel, styles.setPrevious, narrow && styles.setPreviousNarrow]}>{tx('what this set was last time', 'LAST')}</Text>
+                      <Text style={[styles.setHeadLabel, styles.setPrevious, narrow && styles.setPreviousNarrow]} numberOfLines={1}>{tx('what this set was last time', 'LAST')}</Text>
                     ) : null}
                     <Text style={[styles.setHeadLabel, styles.setInputHead]}>
                       {exercise.bodyweight ? tx('weight column of a bodyweight exercise', 'body') : weightUnit}

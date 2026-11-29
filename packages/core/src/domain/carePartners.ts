@@ -1,6 +1,6 @@
 import { errorMessage } from '../errorMessage';
 import type { CareEventType, HealthEvent, HealthEventType } from './health';
-import { t, tx } from '../i18n';
+import { getLocale, isCjk, listOf, t, tx } from '../i18n';
 
 /**
  * Care partners: two people raising one pet.
@@ -247,8 +247,12 @@ export const partnerEntriesSince = (
 const listNames = (names: string[]): string => {
   if (names.length <= 1) return names[0] ?? PARTNER_FALLBACK_NAME;
   const and = tx('joins the last two items of a list', 'and');
-  if (names.length === 2) return `${names[0]} ${and} ${names[1]}`;
-  return `${names.slice(0, -1).join(', ')}, ${and} ${names[names.length - 1]}`;
+  const last = names[names.length - 1];
+  // Chinese writes no spaces around its "and" and has its own list comma.
+  if (isCjk()) return `${listOf(names.slice(0, -1))}${and}${last}`;
+  if (names.length === 2) return `${names[0]} ${and} ${last}`;
+  // English keeps its comma before "and"; Spanish has none ("Ana, Luis y Sam").
+  return getLocale() === 'en' ? `${names.slice(0, -1).join(', ')}, ${and} ${last}` : `${listOf(names.slice(0, -1))} ${and} ${last}`;
 };
 
 /**

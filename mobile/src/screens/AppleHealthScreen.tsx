@@ -12,7 +12,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** Apple Health, on its own page (from Profile): connect once, then sync workouts and meals. */
+/** Apple Health, on its own page (from Profile): connect once, then sync workouts, meals, sleep and weigh-ins. */
 export function AppleHealthScreen({ status, onConnect, onSync, syncing, onClose }: Props) {
   const connected = status === 'connected';
   return (
@@ -21,8 +21,8 @@ export function AppleHealthScreen({ status, onConnect, onSync, syncing, onClose 
         <Text style={styles.statusTitle}>{connected ? t('Connected') : t('Not connected')}</Text>
         <Text style={styles.statusBody}>
           {connected
-            ? t('Workouts and meals from apps like Strong or MyFitnessPal show up here automatically. Sync to pull in the last two days now.')
-            : t("Connect to pull in workouts and meals you've already logged in Strong, MyFitnessPal, or similar apps.")}
+            ? t('Workouts, meals, sleep and weigh-ins from apps like Strong, MyFitnessPal or a smart scale show up here automatically. Sync to pull in the last two days now, and a year of weigh-ins the first time.')
+            : t("Connect to pull in workouts, meals and weigh-ins you've already logged in Strong, MyFitnessPal, or similar apps.")}
         </Text>
       </View>
       <View style={styles.actions}>

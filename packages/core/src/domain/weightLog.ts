@@ -7,6 +7,8 @@ import { isRemoved } from './removedEvents';
  */
 export interface WeightMetadata {
   kg: number;
+  /** The Apple Health sample it was imported from, so a sync never brings it in twice. */
+  externalId?: string;
 }
 
 export interface WeighIn {

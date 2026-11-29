@@ -74,3 +74,17 @@ jest.mock('onnxruntime-react-native', () => ({
   InferenceSession: { create: () => Promise.reject(new Error('no onnxruntime under jest')) },
   Tensor: function Tensor() {},
 }));
+
+// The app's own iOS defaults (Settings), absent under jest: kept in memory so a
+// test can read back what was written (the language picker writes AppleLanguages).
+jest.mock('react-native/Libraries/Settings/NativeSettingsManager', () => {
+  const values = {};
+  return {
+    __esModule: true,
+    default: {
+      getConstants: () => ({ settings: values }),
+      setValues: (next) => Object.assign(values, next),
+      deleteValues: (keys) => keys.forEach((key) => delete values[key]),
+    },
+  };
+});

@@ -454,7 +454,30 @@ export class SupabaseRepository {
   }
 
   /**
-   * Bulk insert, for the dev seeder. Chunked because a single statement with a
+   * The workoutId of every workout brought in from another app's export, from
+   * the whole history rather than the newest 2000 events `loadEvents` returns,
+   * so importing the same file again never doubles an old session.
+   */
+  async loadImportedWorkoutIds(): Promise<Set<string>> {
+    const client = requireClient();
+    const ids = new Set<string>();
+    const PAGE = 1000;
+    for (let from = 0; ; from += PAGE) {
+      // eslint-disable-next-line no-await-in-loop
+      const { data, error } = await client
+        .from('health_events')
+        .select('workout_id:metadata->>workoutId')
+        .eq('type', 'WORKOUT')
+        .like('metadata->>workoutId', 'import:%')
+        .range(from, from + PAGE - 1);
+      if (error) throw error;
+      for (const row of (data ?? []) as { workout_id: string | null }[]) if (row.workout_id) ids.add(row.workout_id);
+      if (!data || data.length < PAGE) return ids;
+    }
+  }
+
+  /**
+   * Bulk insert, for the dev seeder and history imports. Chunked because a single statement with a
    * few hundred rows is the kind of thing PostgREST rejects on payload size, and
    * a partial failure here is recoverable — seeded data is disposable.
    */

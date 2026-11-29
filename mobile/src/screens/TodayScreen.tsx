@@ -679,8 +679,8 @@ export function TodayScreen({
                 ? [
                     {
                       label: wordPuzzleToday
-                        ? `Word puzzle · done (${wordPuzzleToday.metadata.score})`
-                        : "Today's word puzzle →",
+                        ? t('Word puzzle · done ({score})', { score: wordPuzzleToday.metadata.score })
+                        : t("Today's word puzzle →"),
                       onPress: onOpenWordPuzzle,
                     },
                   ]

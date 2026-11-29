@@ -469,7 +469,8 @@ export function AuthScreen() {
   if (reviewing && mode === 'sign-up' && !blocked) {
     const when = birthMonth
       ? new Date(Number(birthYear), Number(birthMonth) - 1, 1).toLocaleDateString(formatLocale(), { month: 'long', year: 'numeric' })
-      : birthYear;
+      : // Through the same formatter, so Chinese writes "2010年" and not a bare number.
+        new Date(Number(birthYear), 0, 1).toLocaleDateString(formatLocale(), { year: 'numeric' });
     return (
       <Page testID="signup-confirm-age">
         <Text style={T.eyebrow}>{t('Just checking')}</Text>

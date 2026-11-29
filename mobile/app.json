@@ -72,8 +72,8 @@
         "@kingstinct/react-native-healthkit",
         {
           "background": false,
-          "NSHealthShareUsageDescription": "Vitto reads your steps, workouts, and logged meals from Apple Health so apps like Strong or MyFitnessPal can feed your pet automatically.",
-          "NSHealthUpdateUsageDescription": "Vitto does not save anything to Apple Health. It only reads your steps, workouts, sleep and meals to care for your pet."
+          "NSHealthShareUsageDescription": "Vitto reads your steps, workouts, sleep, weight and logged meals from Apple Health so apps like Strong or MyFitnessPal can feed your pet and fill in your history.",
+          "NSHealthUpdateUsageDescription": "Vitto does not save anything to Apple Health. It only reads your steps, workouts, sleep, weight and meals to care for your pet."
         }
       ],
       [
