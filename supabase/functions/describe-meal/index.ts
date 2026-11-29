@@ -45,7 +45,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
  * day's meals; Plus gets enough that nobody logging real meals meets it.
  */
 const FREE_PER_DAY = 5;
-const PLUS_PER_DAY = 30;
+const PLUS_PER_DAY = 10;
 const DEV_PER_DAY = 100_000;
 
 /** Words in, a short list out: a small model does this well. Override with DESCRIBE_MODEL. */
@@ -64,10 +64,12 @@ Deno.serve(async (request) => {
     const authHeader = request.headers.get('Authorization');
     if (!authHeader) return json({ error: 'Authentication required.' }, 401);
     const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authHeader } } });
-    const { data: { user } } = await supabase.auth.getUser();
+    const started = Date.now();
+    // The session check and reading the body at once: neither waits on the other.
+    const [{ data: { user } }, body] = await Promise.all([supabase.auth.getUser(), request.json().catch(() => ({}))]);
     if (!user) return json({ error: 'Authentication required.' }, 401);
 
-    const { text: rawText, key, debug } = (await request.json().catch(() => ({}))) as { text?: unknown; key?: unknown; debug?: unknown };
+    const { text: rawText, key, debug } = body as { text?: unknown; key?: unknown; debug?: unknown };
     const text = typeof rawText === 'string' ? rawText.replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT_LENGTH) : '';
     if (!text) return json({ error: 'Say or type what you ate.' }, 400);
     const appKey = typeof key === 'string' && /^[A-Za-z0-9]{1,64}$/.test(key) ? key : null;
@@ -97,6 +99,15 @@ Deno.serve(async (request) => {
     if (claim === 'global_limit') return json({ error: BUSY_MESSAGE }, 503);
     if (!anthropic) throw new Error('ANTHROPIC_API_KEY is not configured.');
 
+    // Where the time goes, per request, for the logs: account and limit, the
+    // split, the database search, the pick.
+    const timing: Record<string, number> = { ready: Date.now() - started };
+    let mark = Date.now();
+    const lap = (name: string) => {
+      timing[name] = Date.now() - mark;
+      mark = Date.now();
+    };
+
     // 1. The foods in the sentence.
     const split = await anthropic.messages.parse({
       model: DESCRIBE_MODEL,
@@ -108,6 +119,7 @@ Deno.serve(async (request) => {
       output_config: { format: zodOutputFormat(ItemsSchema) },
     });
     if (!split.parsed_output) throw new Error(`No foods read (stop_reason: ${split.stop_reason}).`);
+    lap('split');
     const items = readItems(split.parsed_output);
     if (!split.parsed_output.isFood || items.length === 0) return json({ notFood: true });
 
@@ -123,6 +135,8 @@ Deno.serve(async (request) => {
       }),
     );
 
+    lap('search');
+
     // 3. Which entry each food is, and how much of it.
     const picked = await anthropic.messages.parse({
       model: DESCRIBE_MODEL,
@@ -134,6 +148,11 @@ Deno.serve(async (request) => {
     });
     if (!picked.parsed_output) throw new Error(`No foods picked (stop_reason: ${picked.stop_reason}).`);
 
+    lap('pick');
+    console.log(
+      `[describe-meal] ${items.length} foods, ${Object.entries(timing).map(([name, ms]) => `${name}=${ms}ms`).join(' ')} total=${Date.now() - started}ms ` +
+        `tokens split=${split.usage.input_tokens}/${split.usage.output_tokens} pick=${picked.usage.input_tokens}/${picked.usage.output_tokens}`,
+    );
     const result = resolvePicks(items, candidates, picked.parsed_output);
     // For the dev account only, on request: what each step read and was shown, to see why a food was chosen.
     const trace = isDev && debug === true ? { trace: { items, shown: picksUserText(items, candidates), picks: picked.parsed_output.picks } } : {};

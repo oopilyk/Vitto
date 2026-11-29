@@ -81,8 +81,15 @@ export const generate = async (
 ): Promise<Generated> => {
   if (!anthropic) return { text: fallback(), usage: null, degraded: true, toolCalls: [] };
   try {
+    const started = Date.now();
     const response = await anthropic.messages.create(chatRequest(ctx, turns, model, { proposals }));
     const usage = { model, ...response.usage };
+    // Whether the pet's fixed instructions are being read from the cache
+    // (cache_read > 0): if a model's minimum cacheable length is above them,
+    // every call pays for them in full.
+    console.log(
+      `[${label}] ${model} ${Date.now() - started}ms in=${response.usage.input_tokens} cache_read=${response.usage.cache_read_input_tokens ?? 0} cache_write=${response.usage.cache_creation_input_tokens ?? 0} out=${response.usage.output_tokens}`,
+    );
     if (response.stop_reason === 'refusal') return { text: "…okay I'm gonna not touch that one.", usage, degraded: false, toolCalls: [] };
     const text = response.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join('').trim();
     // A tool call is the end of the turn: nothing is run and no result is sent

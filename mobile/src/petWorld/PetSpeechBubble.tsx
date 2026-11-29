@@ -10,6 +10,20 @@ import { useSpeechClearance } from './RoomActionSlot';
 export const SPEECH_BUBBLE_MS = 30_000;
 
 /**
+ * Lines already over: closed with the ×, or shown for their full time. Kept
+ * outside the bubble because the bubble is rebuilt whenever the room or the
+ * screen changes, and a rebuilt bubble showed the same line all over again.
+ */
+const finished = new Set<string>();
+const finish = (id: string) => {
+  finished.add(id);
+  // Only ever a handful are live; the oldest go first.
+  if (finished.size > 50) finished.delete(finished.values().next().value!);
+};
+/** For tests: forget which lines were seen. */
+export const forgetSpokenLines = () => finished.clear();
+
+/**
  * Sized so that what the pet says unprompted fits whole: those are asked to stay
  * under 120 characters (see `renderProactiveInstruction`), and at this width a
  * line holds about 35, so six lines carries well past that. A message that
@@ -77,11 +91,14 @@ export function PetSpeechBubble({
   }, [shown, anchorY, height, drop, reportSpeechTop]);
 
   useEffect(() => {
-    if (!saidId) return undefined;
+    if (!saidId || finished.has(saidId)) return undefined;
     setShownFor(saidId);
     anim.setValue(0);
     Animated.timing(anim, { toValue: 1, duration: 180, useNativeDriver: true }).start();
-    const timer = setTimeout(() => setShownFor(null), SPEECH_BUBBLE_MS);
+    const timer = setTimeout(() => {
+      finish(saidId);
+      setShownFor(null);
+    }, SPEECH_BUBBLE_MS);
     return () => clearTimeout(timer);
   }, [saidId, anim]);
 
@@ -120,7 +137,10 @@ export function PetSpeechBubble({
           testID="companion-bubble-close"
           accessibilityRole="button"
           accessibilityLabel={tx('to dismiss', 'Close')}
-          onPress={() => setShownFor(null)}
+          onPress={() => {
+            if (said) finish(said.id);
+            setShownFor(null);
+          }}
           hitSlop={12}
           style={({ pressed }) => [retro.panel, night && retro.panelNight, styles.close, pressed && styles.closePressed]}
         >

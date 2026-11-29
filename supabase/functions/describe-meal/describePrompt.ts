@@ -30,7 +30,7 @@ const MAX_SERVINGS = 30;
 const MAX_SAID_LENGTH = 80;
 const MAX_UNIT_LENGTH = 24;
 /** FatSecret results fetched for one food: more than are shown, so its plain entries can be found among the brands. */
-export const FATSECRET_FETCHED = 20;
+export const FATSECRET_FETCHED = 10;
 /** USDA results fetched, and shown. */
 export const USDA_CANDIDATES = 4;
 /**

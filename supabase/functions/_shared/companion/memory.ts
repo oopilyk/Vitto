@@ -2,7 +2,7 @@
 // Source: packages/core/src/companion/memory.ts
 // Regenerate with: node scripts/syncCompanion.mjs
 
-import type { CompanionMemory, ExtractedMemory } from './types.ts';
+import type { CompanionMemory, ExtractedMemory, CompanionLanguage } from './types.ts';
 import { DAY, clamp01, dayKey, daysBetweenKeys, overlap, tokenize } from './util.ts';
 
 /**
@@ -167,8 +167,13 @@ export const planMemoryWrites = (
  * Errs towards yes: a missed memory is worse than a wasted call, so anything
  * with a name, a date, a plan, a feeling or a like/dislike gets through.
  */
-export const worthRemembering = (message: string): boolean => {
+export const worthRemembering = (message: string, language?: CompanionLanguage): boolean => {
   const text = message.trim();
+  // The word lists below are English. In another language a message is sent
+  // on when it is long enough to say something about them: erring towards
+  // yes, as the English rules do.
+  if (language === 'zh-Hans') return [...text].length >= 8;
+  if (language === 'es') return text.length >= 20 && text.split(/\s+/).length >= 4;
   if (text.length < 12) return false;
   if (/\b(i|i'm|im|i've|ive|i'll|ill|my|me|we|we're|our)\b/i.test(text) && text.split(/\s+/).length >= 4) {
     if (/\b(love|like|hate|enjoy|prefer|favou?rite|allergic|vegan|vegetarian|can't stand|cant stand)\b/i.test(text)) return true;

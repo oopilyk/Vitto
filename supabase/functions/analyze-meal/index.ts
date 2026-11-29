@@ -52,6 +52,9 @@ const MEAL_MODEL = Deno.env.get('MEAL_MODEL') ?? 'claude-sonnet-5-5';
  */
 const FIX_MODEL = Deno.env.get('MEAL_FIX_MODEL') ?? 'claude-haiku-5-5';
 
+/** How hard the photo model thinks before answering: low is several seconds faster. */
+const MEAL_EFFORT = (['low', 'medium', 'high'] as const).find((level) => level === Deno.env.get('MEAL_EFFORT')) ?? 'low';
+
 /**
  * Its own client rather than the companion's: a photo takes longer to read than
  * a chat reply, and the companion's 20s timeout is sized for chat.
@@ -173,6 +176,7 @@ Deno.serve(async (request) => {
     if (claim === 'global_limit') return json({ error: BUSY_MESSAGE }, 503);
 
     if (!anthropic) throw new Error('ANTHROPIC_API_KEY is not configured.');
+    const modelStarted = Date.now();
     const response = await anthropic.messages.parse(
       correction
         ? {
@@ -197,8 +201,14 @@ Deno.serve(async (request) => {
                 { type: 'text', text: mealUserText(petContext, language) },
               ],
             }],
-            output_config: { format: zodOutputFormat(MealAnalysisSchema) },
+            // Low effort: the model answers after a short look rather than a long
+            // think, which made a photo take several seconds longer. Portion
+            // estimates held up in testing; MEAL_EFFORT can raise it.
+            output_config: { format: zodOutputFormat(MealAnalysisSchema), effort: MEAL_EFFORT },
           },
+    );
+    console.log(
+      `[analyze-meal] ${correction ? FIX_MODEL : MEAL_MODEL} ${Date.now() - modelStarted}ms in=${response.usage.input_tokens} out=${response.usage.output_tokens}`,
     );
     const analysis = response.parsed_output;
     if (!analysis) throw new Error(`Claude returned no meal analysis (stop_reason: ${response.stop_reason}).`);

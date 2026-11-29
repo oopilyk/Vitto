@@ -400,7 +400,7 @@ const learnFrom = async (companion: Companion, ctx: PetContext, userText: string
     // Extraction is a second model call per message, and most messages carry
     // nothing to remember. The rest still teach tone (the regex read is free),
     // so the personality keeps drifting either way.
-    const found = worthRemembering(userText)
+    const found = worthRemembering(userText, ctx.life.language)
       ? await extract(ctx, userText, replyText, known, close && !state.userNickname)
       : { memories: [], toneSignals: mockExtract(userText).toneSignals };
 

@@ -3,6 +3,7 @@ import { sanitizeLifeContext } from './context';
 import { languageNote, renderExtractionPrompt } from './prompts';
 import { proposalFallbackLine } from './proposals';
 import { pushVoiceKey } from './pushLines';
+import { worthRemembering } from './memory';
 
 describe('the pet in another language', () => {
   it('keeps only a language the app is shown in', () => {
@@ -39,5 +40,14 @@ describe('the pet in another language', () => {
     expect(proposalFallbackLine(null)).toBe('hmm, that’s not one I can change from here.');
     expect(proposalFallbackLine(null, 'es')).not.toBe(proposalFallbackLine(null));
     expect(proposalFallbackLine(null, 'zh-Hans')).not.toBe(proposalFallbackLine(null));
+  });
+
+  it('passes a message in another language on to be remembered when it says something', () => {
+    // The English word lists cannot read these; without this, nothing was ever remembered.
+    expect(worthRemembering('Mañana tengo un examen de química muy importante', 'es')).toBe(true);
+    expect(worthRemembering('jaja vale', 'es')).toBe(false);
+    expect(worthRemembering('我下周要去参加马拉松比赛', 'zh-Hans')).toBe(true);
+    expect(worthRemembering('好的', 'zh-Hans')).toBe(false);
+    expect(worthRemembering('I have an exam tomorrow')).toBe(true);
   });
 });

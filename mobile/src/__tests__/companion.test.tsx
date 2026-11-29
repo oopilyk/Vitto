@@ -1,6 +1,6 @@
 import renderer, { act } from 'react-test-renderer';
 import { Text, TextInput } from 'react-native';
-import { PetSpeechBubble, SPEECH_BUBBLE_MS } from '../petWorld/PetSpeechBubble';
+import { PetSpeechBubble, SPEECH_BUBBLE_MS, forgetSpokenLines } from '../petWorld/PetSpeechBubble';
 import { companion as ai, createPet } from '@vitto/core';
 
 jest.mock('../services/companionService', () => {
@@ -437,6 +437,25 @@ describe('the debug screen', () => {
 });
 
 describe('the pet speaking from over its head', () => {
+  beforeEach(() => forgetSpokenLines());
+
+  it('stays closed when the room or screen changes and the bubble is rebuilt', () => {
+    const said = { id: 'm42', text: 'leg day?' };
+    let tree!: renderer.ReactTestRenderer;
+    const find = (id: string) => tree.root.findAll((node) => node.props.testID === id && typeof node.props.onPress === 'function');
+    act(() => { tree = renderer.create(<PetSpeechBubble said={said} petName="Blue" onPress={() => undefined} />); });
+    act(() => find('companion-bubble-close')[0]!.props.onPress());
+    tree.unmount();
+    // Back in the room: the same line is not said again.
+    act(() => { tree = renderer.create(<PetSpeechBubble said={said} petName="Blue" onPress={() => undefined} />); });
+    expect(find('companion-bubble')).toHaveLength(0);
+    tree.unmount();
+    // A new line still shows.
+    act(() => { tree = renderer.create(<PetSpeechBubble said={{ id: 'm43', text: 'hi' }} petName="Blue" onPress={() => undefined} />); });
+    expect(find('companion-bubble')).toHaveLength(1);
+    tree.unmount();
+  });
+
   it('puts the bubble away from its ×, without opening the chat', () => {
     let opened = 0;
     let tree!: renderer.ReactTestRenderer;
