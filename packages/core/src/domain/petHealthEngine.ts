@@ -1,4 +1,4 @@
-import type { BrainTrainingMetadata, HealthEvent, MealAnalysis, MealMetadata, ScreenTimeMetadata, SleepMetadata, StepMetadata, WorkoutMetadata } from './health';
+import type { HealthEvent, MealAnalysis, MealMetadata, ScreenTimeMetadata, SleepMetadata, StepMetadata, WorkoutMetadata } from './health';
 import { getScreenTimeBand, type ScreenTimeBandId } from './screenTime';
 import { coinsEarned, coinsOf } from './coins';
 import { chargeOf, clamp, lockEvolution, XP_PER_LEVEL, xpToLevelUp, type PetDelta, type PetMood, type PetReaction, type PetState } from './pet';
@@ -43,83 +43,6 @@ const RECOVERY_MARGIN = 5;
 export const SLUGGISH_VITALITY_THRESHOLD = 40;
 const BRIGHT_ENERGY_THRESHOLD = 65;
 const BRIGHT_HAPPINESS_THRESHOLD = 65;
-const SHARP_SESSION_ACCURACY = 0.8;
-
-/**
- * A "sharp" session is meant to read as a good day, not a flawless one. The timed
- * games have many questions, so 0.8 sits comfortably below perfect. The daily word
- * puzzle is a single word, so it is either solved or not: solving it is the bar.
- */
-const SHARP_ACCURACY_BY_GAME: Record<BrainTrainingMetadata['game'], number> = {
-  math: SHARP_SESSION_ACCURACY,
-  reading: SHARP_SESSION_ACCURACY,
-  wordPuzzle: 1,
-  // Points towards the full-bloom bar: halfway there is a genuinely good sitting.
-  wordGarden: 0.5,
-  spellingBee: 0.5,
-  // Three countries a session, so two of three is the honest "good day".
-  countryGuess: 0.66,
-  // Five questions a round, so four of five.
-  fourCorners: SHARP_SESSION_ACCURACY,
-  // Ten questions counting the final, and the high-value squares are meant to
-  // be hard, so the same four-in-five bar reads as a genuinely good board.
-  petJeopardy: SHARP_SESSION_ACCURACY,
-};
-
-/**
- * XP for one mind session. Extracted from the engine's `BRAIN_TRAINING` case so
- * a game's own results screen can show the figure it is actually about to earn
- * without re-deriving (and eventually contradicting) it. The engine below is the
- * only thing that *awards* it; this is the same arithmetic, named.
- *
- * The floor is the participation award every mind game already pays: sitting
- * down to think is the behaviour worth rewarding, and how well it went moves the
- * number between the floor and the cap.
- */
-const BRAIN_TRAINING_FLOOR_XP = 8;
-const BRAIN_TRAINING_MAX_XP = 24;
-const BRAIN_TRAINING_ACCURACY_XP = 12;
-const READING_BONUS_XP = 2;
-
-/**
- * A stated `xpAwarded` wins over the formula, clamped into a sane range so a
- * malformed or hostile event cannot mint xp. Only Pet Jeopardy sets it — its
- * reward depends on a wager the player chose, which no function of `correct` and
- * `total` can recover. The ceiling covers the board's own cap plus the largest
- * stake the final allows, and the floor is zero rather than the participation
- * floor because a lost wager is allowed to take the session down to nothing.
- */
-const BRAIN_TRAINING_OVERRIDE_MAX_XP = 80;
-
-export const brainTrainingXp = (
-  metadata: Pick<BrainTrainingMetadata, 'game' | 'correct' | 'total'> &
-    Partial<Pick<BrainTrainingMetadata, 'xpAwarded'>>,
-): number => {
-  const stated = metadata.xpAwarded;
-  if (stated !== undefined && Number.isFinite(stated)) {
-    return Math.round(Math.max(0, Math.min(BRAIN_TRAINING_OVERRIDE_MAX_XP, stated)));
-  }
-  const accuracy = metadata.total > 0 ? Math.max(0, Math.min(1, metadata.correct / metadata.total)) : 0;
-  return Math.min(
-    BRAIN_TRAINING_MAX_XP,
-    BRAIN_TRAINING_FLOOR_XP +
-      Math.round(accuracy * BRAIN_TRAINING_ACCURACY_XP) +
-      (metadata.game === 'reading' ? READING_BONUS_XP : 0),
-  );
-};
-
-/** Keyed on the whole union, so a new brain game must be labelled here or the build fails. */
-export const BRAIN_GAME_LABEL: Record<BrainTrainingMetadata['game'], string> = {
-  math: t('Quick maths'),
-  reading: t('Read and recall'),
-  wordPuzzle: t("Daily word puzzle"),
-  wordGarden: t('Word garden'),
-  spellingBee: t('Word garden'),
-  countryGuess: t('Guess the country'),
-  fourCorners: t('Four Corners'),
-  petJeopardy: t('Pet Jeopardy'),
-};
-
 /*
  * A meal does two separate things, and they never borrow from each other:
  *
@@ -233,15 +156,10 @@ export const applyDelta = (pet: PetState, delta: PetDelta, occurredAt: string): 
     legStrength: clamp(pet.legStrength + (delta.legStrength ?? 0), 0, 100),
     endurance: clamp(pet.endurance + (delta.endurance ?? 0), 0, 100),
     recovery: clamp(pet.recovery + (delta.recovery ?? 0)),
-    mind: clamp(pet.mind + (delta.mind ?? 0)),
-    mindSessions: Math.max(0, pet.mindSessions ?? 0) + Math.max(0, delta.mindSessions ?? 0),
     mood: determineMood({ energy: nextEnergy, nutrition: nextNutrition, happiness: nextHappiness, charge: nextCharge }),
     lastEventAt: laterOf(pet.lastEventAt, occurredAt),
   });
 };
-
-/** A cleared mind. `clamp`'s own ceiling, named where the engine leans on it. */
-const MIND_FULL = 100;
 
 const CARDIO_STRENGTH_GAIN = 1;
 /** Days of silence after which the pet remarks on the owner coming back. */
@@ -301,8 +219,8 @@ const CARDIO_DISTANCE_CAP_KM = 21;
  * punishment through the energy the pet did not get back, and docking stats for
  * insomnia would make the app scold someone for something they cannot choose.
  */
-const SLEEP_FULL_MINUTES = 7 * 60;
-const SLEEP_SHORT_MINUTES = 5.5 * 60;
+export const SLEEP_FULL_MINUTES = 7 * 60;
+export const SLEEP_SHORT_MINUTES = 5.5 * 60;
 
 /**
  * Screen time follows the sleep principle: the good outcome is rewarded and the
@@ -313,17 +231,15 @@ const SLEEP_SHORT_MINUTES = 5.5 * 60;
  * The reward tapers to a floor and never goes negative. Even the heaviest day
  * earns a little xp, because the habit being built is *checking in honestly* and
  * a log that earns nothing on a bad day teaches people to stop logging bad days.
- * A light day restores `mind` — an evening off the screen is real rest for the
- * head, though not exercise for it — and `recovery` at the same rate a scrappy
- * mind session gives.
+ * A light day restores `recovery`: an evening off the screen is real rest.
  *
  * A personal budget is still honoured, as a bonus on top of the band rather than
  * the thing being measured: the bands are the shared scale, the budget is the
  * user's own target.
  */
 const SCREEN_TIME_BAND_DELTA: Record<ScreenTimeBandId, PetDelta> = {
-  light: { mind: 5, happiness: 3, recovery: 2, xp: 14 },
-  moderate: { mind: 3, happiness: 1, xp: 11 },
+  light: { happiness: 3, recovery: 2, xp: 14 },
+  moderate: { happiness: 1, xp: 11 },
   heavy: { xp: 8 },
   excessive: { xp: 5 },
 };
@@ -393,7 +309,6 @@ export class PetHealthEngine {
             legStrength: 0,
             endurance: Math.min(8, 2 + Math.floor(minutes / 20) + Math.floor(km / 4) + Math.floor(cardioReps / 60)),
             recovery: mobility,
-            mind: 1,
             xp: Math.min(
               WORKOUT_XP_CAP,
               WORKOUT_XP_BASE +
@@ -440,7 +355,6 @@ export class PetHealthEngine {
               // lifter's own sessions keep the Runner's lead within reach.
               endurance: Math.min(2, 1 + Math.floor(reps / 80)),
               recovery: mobility,
-              mind: 1,
               xp: workXp,
             }
           : { energy: 6, happiness: 5, strength: 4, endurance: 1, xp: 18 + hardBonus };
@@ -458,30 +372,6 @@ export class PetHealthEngine {
         delta = { energy: milestone ? 7 : 3, happiness: 4, endurance: walkEndurance, xp: milestone ? 16 : 8 };
         message = milestone ? t('I explored somewhere new today.') : t('I enjoyed a little walk with you.');
         eventLabel = milestone ? t('Explored the wilds') : t('Went for a walk');
-        break;
-      }
-      case 'BRAIN_TRAINING': {
-        const metadata = event.metadata as unknown as BrainTrainingMetadata;
-        const accuracy = metadata.total > 0 ? metadata.correct / metadata.total : 0;
-        const sharp = accuracy >= SHARP_ACCURACY_BY_GAME[metadata.game];
-        delta = {
-          happiness: sharp ? 5 : 3,
-          recovery: sharp ? 4 : 2,
-          // A session restores mind in full, whatever the score. Mind used to
-          // creep back 2-8 points a time, so a foggy pet needed a week of
-          // sessions to clear -- the stat drifted down faster than sitting down
-          // to think could lift it, which made the Study read as pointless.
-          // Sitting down and doing the work is the behaviour worth rewarding;
-          // how well it went still separates the XP and the mood below.
-          mind: Math.max(0, MIND_FULL - pet.mind),
-          // Counted for good: the scholar evolution is read from sessions.
-          mindSessions: 1,
-          xp: brainTrainingXp(metadata),
-        };
-        message = sharp
-          ? t('I feel clear-headed after thinking that through with you.')
-          : t('I liked puzzling over that together.');
-        eventLabel = BRAIN_GAME_LABEL[metadata.game];
         break;
       }
       case 'MEAL': {

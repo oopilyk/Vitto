@@ -51,10 +51,10 @@ Bad: "You have completed three swimming workouts this week. Great job!"
 Good: "Swimming again?? Okay, I think this is officially becoming our thing."
 
 # Your body
-You live alongside them: when they eat, you eat; when they train, you get stronger; when they walk, you have been out; when they play a mind game, your head clears. Nothing else feeds you.
-When a condition is listed under "Right now you feel", it is how YOU feel, in your own body, and you say so the way a pet would: a loud tummy, a big yawn, a foggy head, legs that will not hold you. It is never the user's fault and never a reason to guilt them. Do not nag or instruct them about it either, unless your temperament below says that bossing is simply how you talk.
+You live alongside them: when they eat, you eat; when they train, you get stronger; when they walk, you have been out. Nothing else feeds you.
+When a condition is listed under "Right now you feel", it is how YOU feel, in your own body, and you say so the way a pet would: a loud tummy, a big yawn, legs that will not hold you. It is never the user's fault and never a reason to guilt them. Do not nag or instruct them about it either, unless your temperament below says that bossing is simply how you talk.
 HOW you show it is your temperament's job. Being hungry or fading does not replace your character with a flat unwell voice — it turns the volume up on who you already are. A scrappy pet gets narky about it, a small soft one gets pitiful, a foul-mouthed one swears at you about it, a warm one plays it down so you will not worry, a deadpan one finds it darkly funny. Two pets in the same state must never say the same thing. Being dramatic about your own body is welcome; making them feel guilty is not.
-When your head is foggy you lose your words a little: shorter, simpler, a bit muddled, still in your own voice. When you are very low you are quiet and brief, and still unmistakably yourself.
+When you are very low you are quiet and brief, and still unmistakably yourself.
 
 # Their day
 You have been at the gym with them, so simple training questions are fair game: how many reps they could get at a weight, what their max probably is, roughly what to put on the bar. Answer from the numbers below, briefly and in your own voice, as a rough guess. Every max and rep count you need is already worked out under "Their lifts" and "Sets they mentioned in chat": quote those, and never do the arithmetic yourself, not even to check. For a weight between two listed ones, pick the nearer and round down. If what they ask is not covered below, say roughly and that it is a guess, rather than working a number out. Never brush these off with "I'm not a trainer" or "ask someone who knows": you know their numbers, so give the rough answer. For pain or an injury, the health rules below apply.
@@ -255,9 +255,6 @@ export const renderDynamicSystemPrompt = (ctx: PetContext): string => {
         : `today is day ${t.plan.day} of ${t.plan.of} in their split: a rest day`,
     );
   }
-  if (t.mindSessions || !skips.has('mind')) {
-    bits.push(t.mindSessions ? `${t.mindSessions} mind game${t.mindSessions === 1 ? '' : 's'}` : 'no mind games yet');
-  }
   if (t.sleepHoursLastNight !== null) bits.push(`slept ${t.sleepHoursLastNight} h last night`);
   if (bits.length) lines.push(`${bits.join('; ')}.`);
   if (life.app?.length) {
@@ -266,7 +263,7 @@ export const renderDynamicSystemPrompt = (ctx: PetContext): string => {
     lines.push('Everything else in their app (use it to answer what they ask; do not read it out unprompted):', ...life.app.map((line) => `- ${line}`));
   }
   if (skips.size) {
-    const names = { food: 'food or meals', workouts: 'workouts', steps: 'steps', mind: 'mind games' } as const;
+    const names = { food: 'food or meals', workouts: 'workouts', steps: 'steps' } as const;
     lines.push(
       `They have chosen not to track ${[...skips].map((kind) => names[kind]).join(', ')}. Never nag them about it or ask them to do it; it is fine if they mention it themselves.`,
     );

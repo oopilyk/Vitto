@@ -28,10 +28,10 @@ const images = (tree: renderer.ReactTestRenderer) => tree.root.findAllByType(Ima
 const tintOf = (image: renderer.ReactTestInstance) => StyleSheet.flatten(image.props.style).tintColor;
 
 describe('EnvironmentButton (hotbar icon)', () => {
-  // Icons alone did not say where they went (the lamp is home, the book the mind games).
+  // Icons alone did not say where they went (the lamp is home, the plate the kitchen).
   it('names where it goes under the icon', () => {
-    const tree = render({ label: 'Mind' });
-    expect(tree.root.findAllByType(Text).map((t) => t.props.children)).toEqual(['Mind']);
+    const tree = render({ label: 'Gym' });
+    expect(tree.root.findAllByType(Text).map((t) => t.props.children)).toEqual(['Gym']);
     tree.unmount();
   });
 

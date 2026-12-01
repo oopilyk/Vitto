@@ -74,11 +74,6 @@ describe('petVoice', () => {
     expect(weak).not.toMatch(/!|Ooh|Yes/);
   });
 
-  it('mumbles when foggy — lower case, an "uh", a trailing-off — but keeps a question a question', () => {
-    expect(petVoice(LINE, { personality: 'competitive', ailments: ['foggy'] })).toBe('i uh… loved the variety in that meal…');
-    expect(petVoice("My head's all foggy. Mind Gym?", { ailments: ['foggy'] })).toBe("my uh… head's all foggy. mind gym?");
-  });
-
   it('adds no flourish to a complaint: the line already says what is wrong', () => {
     const complaint = "I'm so hungry. Feed me?";
     expect(petVoice(complaint, { personality: 'energetic', ailments: ['starving'] })).toBe(complaint);
@@ -102,11 +97,10 @@ describe('petVoice', () => {
 
   it('lets being unwell outrank the mood of the relationship', () => {
     expect(petVoice("I'm so hungry. Feed me?", { bond: 'sulking', ailments: ['starving'] })).toBe("I'm so hungry. Feed me?");
-    expect(petVoice(LINE, { bond: 'devoted', ailments: ['foggy'] })).toBe('i uh… loved the variety in that meal…');
   });
 
-  it('lets dying outrank foggy, the way the sprite does', () => {
-    expect(petVoice('I feel weird.', { ailments: ['dying', 'foggy'] })).toBe('I feel weird…');
+  it('lets dying outrank the rest, the way the sprite does', () => {
+    expect(petVoice('I feel weird.', { ailments: ['dying', 'sad'] })).toBe('I feel weird…');
   });
 });
 
@@ -142,21 +136,18 @@ describe('condition and temperament together', () => {
     new Set(OFFERED.map((personality) => petVoice(line, { personality, ailments })));
 
   it('never makes two temperaments say the same thing, at any severity', () => {
-    // Before this, everything from "foggy" onwards collapsed to one sentence —
+    // Before this, everything from the first ailment onwards collapsed to one sentence —
     // which is most of the time a neglected pet spends alive.
     expect(distinct("I'm feeling happy.", []).size).toBe(OFFERED.length);
     expect(distinct("I'm so hungry. Feed me?", ['starving']).size).toBe(OFFERED.length);
-    expect(distinct("I'm so hungry. Feed me?", ['starving', 'foggy']).size).toBe(OFFERED.length);
-    expect(distinct("I'm fading. Please look after me.", ['dying', 'starving', 'foggy']).size).toBe(OFFERED.length);
+    expect(distinct("I'm so hungry. Feed me?", ['starving', 'sad']).size).toBe(OFFERED.length);
+    expect(distinct("I'm fading. Please look after me.", ['dying', 'starving', 'sad']).size).toBe(OFFERED.length);
   });
 
   it('keeps the body transform under the character', () => {
     const dying = petVoice("I'm fading. Please look after me.", { personality: 'menace', ailments: ['dying'] });
     expect(dying).toContain('Fuck you, man.');
     expect(dying).toContain('fading…');
-    const foggy = petVoice("My head's all foggy. Mind Gym?", { personality: 'cute', ailments: ['foggy'] });
-    expect(foggy).toContain('uh…');
-    expect(foggy).toBe("my uh… head's all foggy. mind gym? …huh?");
   });
 
   it('leaves the retired four, and a written character, plain', () => {

@@ -31,7 +31,7 @@ describe('earnedAchievements', () => {
     for (const [type, id] of [
       ['STEP_ACTIVITY', 'first_walk'],
       ['WORKOUT', 'first_workout'],
-      ['BRAIN_TRAINING', 'first_mind'],
+      ['MEAL', 'first_meal'],
     ] as const) {
       expect(earnedAchievements({ events: [event(type)], pet, trophies: [], today: TODAY })).toContain(id);
     }
@@ -51,18 +51,18 @@ describe('earnedAchievements', () => {
   });
 
   it('reads level and evolution off the pet', () => {
-    const grown = { ...pet, level: 16, endurance: 90, strength: 10, mind: 10 };
+    const grown = { ...pet, level: 16, endurance: 90, strength: 10 };
     const earned = earnedAchievements({ events: [], pet: grown, trophies: [], today: TODAY });
     expect(earned).toEqual(expect.arrayContaining(['level_5', 'level_10', 'evolved']));
   });
 
   it('includes trophies as given, so a dev override flows through unchanged', () => {
-    const earned = earnedAchievements({ events: [], pet, trophies: ['book'], today: TODAY });
-    expect(earned).toEqual(['book']);
+    const earned = earnedAchievements({ events: [], pet, trophies: ['drumstick'], today: TODAY });
+    expect(earned).toEqual(['drumstick']);
   });
 
   it('returns display order regardless of what unlocked first', () => {
-    const events = [event('BRAIN_TRAINING'), event('MEAL')];
+    const events = [event('WORKOUT'), event('MEAL')];
     const earned = earnedAchievements({ events, pet, trophies: ['dumbbell'], today: TODAY });
     const order = ACHIEVEMENTS.map((a) => a.id);
     expect([...earned].sort((a, b) => order.indexOf(a) - order.indexOf(b))).toEqual(earned);

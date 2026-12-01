@@ -22,6 +22,7 @@ const update = passThrough();
 const insert = passThrough();
 const select = passThrough();
 const eq = passThrough();
+const neq = passThrough();
 const is = passThrough();
 const gt = passThrough();
 const order = passThrough();
@@ -30,7 +31,7 @@ const rpc = vi.fn();
 const from = vi.fn((_table: string) => chain);
 const responses: unknown[] = [];
 Object.assign(chain, {
-  upsert, update, insert, select, eq, is, gt, order, limit, single, maybeSingle,
+  upsert, update, insert, select, eq, neq, is, gt, order, limit, single, maybeSingle,
   then: (onFulfilled: (value: unknown) => unknown, onRejected?: (reason: unknown) => unknown) =>
     Promise.resolve(responses.shift() ?? { data: null, error: null }).then(onFulfilled, onRejected),
 });
@@ -43,7 +44,7 @@ configureCore({
 });
 
 beforeEach(() => {
-  for (const fn of [upsert, single, maybeSingle, update, insert, select, eq, is, gt, order, limit, rpc, from]) fn.mockReset();
+  for (const fn of [upsert, single, maybeSingle, update, insert, select, eq, neq, is, gt, order, limit, rpc, from]) fn.mockReset();
   responses.length = 0;
 });
 
@@ -65,7 +66,6 @@ const petRow = (over: Record<string, unknown> = {}) => ({
   leg_strength: 0,
   endurance: 35,
   recovery: 74,
-  mind: 3,
   mood: 'hungry',
   last_event_at: null,
   created_at: '2026-08-28T20:34:03.748Z',
@@ -79,22 +79,22 @@ describe('SupabaseRepository.savePet', () => {
   it('retries without a column the database has not migrated yet', async () => {
     upsert
       .mockResolvedValueOnce({
-        error: { code: 'PGRST204', message: "Could not find the 'mind' column of 'pets' in the schema cache" },
+        error: { code: 'PGRST204', message: "Could not find the 'charge' column of 'pets' in the schema cache" },
       })
       .mockResolvedValueOnce({ error: null });
 
     await new SupabaseRepository().savePet(createPet('user-1', 'Miso'));
 
     expect(upsert).toHaveBeenCalledTimes(2);
-    expect(upsert.mock.calls[0][0]).toHaveProperty('mind');
-    expect(upsert.mock.calls[1][0]).not.toHaveProperty('mind');
+    expect(upsert.mock.calls[0][0]).toHaveProperty('charge');
+    expect(upsert.mock.calls[1][0]).not.toHaveProperty('charge');
     expect(upsert.mock.calls[1][0]).toHaveProperty('happiness');
   });
 
   it('drops each missing column in turn rather than giving up after one', async () => {
     upsert
       .mockResolvedValueOnce({
-        error: { code: 'PGRST204', message: "Could not find the 'mind' column of 'pets' in the schema cache" },
+        error: { code: 'PGRST204', message: "Could not find the 'charge' column of 'pets' in the schema cache" },
       })
       .mockResolvedValueOnce({ error: { code: '42703', message: 'column pets.adopted_at does not exist' } })
       .mockResolvedValueOnce({ error: null });
@@ -102,7 +102,7 @@ describe('SupabaseRepository.savePet', () => {
     await new SupabaseRepository().savePet(createPet('user-1', 'Miso'));
 
     expect(upsert).toHaveBeenCalledTimes(3);
-    expect(upsert.mock.calls[2][0]).not.toHaveProperty('mind');
+    expect(upsert.mock.calls[2][0]).not.toHaveProperty('charge');
     expect(upsert.mock.calls[2][0]).not.toHaveProperty('adopted_at');
   });
 

@@ -16,7 +16,6 @@ const recap = (over: Partial<WeeklyRecap> = {}): WeeklyRecap => ({
   averageSteps: null,
   stepGoalDays: 0,
   waterDays: 0,
-  mindSessions: 0,
   xp: 0,
   weightChangeKg: null,
   previous: { workouts: 0, xp: 0 },
@@ -30,7 +29,7 @@ describe('petJournal', () => {
     expect(weekTier(recap())).toBe(0);
     expect(weekTier(recap({ mealDays: 2 }))).toBe(1);
     expect(weekTier(recap({ workouts: 2, mealDays: 5 }))).toBe(2);
-    expect(weekTier(recap({ workouts: 4, mealDays: 7, stepGoalDays: 5, mindSessions: 3 }))).toBe(3);
+    expect(weekTier(recap({ workouts: 4, mealDays: 7, stepGoalDays: 5 }))).toBe(3);
   });
 
   it('names what the week held, and says so plainly when it held nothing', () => {
@@ -42,7 +41,7 @@ describe('petJournal', () => {
   });
 
   it('writes in the temperament, and falls back to an even one', () => {
-    const strong = recap({ workouts: 4, mealDays: 7, stepGoalDays: 5, mindSessions: 3 });
+    const strong = recap({ workouts: 4, mealDays: 7, stepGoalDays: 5 });
     expect(petJournal({ ...pet, personality: 'savage' }, strong).owner).toContain("Don't let it go to your head");
     expect(petJournal({ ...pet, personality: 'sweet' }, strong).owner).toContain('proud of you');
     expect(petJournal({ ...pet, personality: undefined }, strong).owner).toBe('Great week. You made it look easy.');
@@ -50,6 +49,6 @@ describe('petJournal', () => {
 
   it('says how the pet itself is, an ailment before a mood', () => {
     expect(petJournal({ ...pet, personality: 'chill', nutrition: 0, health: 80 }, recap()).status).toContain('hungry');
-    expect(petJournal({ ...pet, personality: 'hype', mood: 'bright', nutrition: 90, energy: 90, happiness: 90, mind: 90, health: 90, charge: 90 }, recap()).status).toContain('INCREDIBLE');
+    expect(petJournal({ ...pet, personality: 'hype', mood: 'bright', nutrition: 90, energy: 90, happiness: 90, health: 90, charge: 90 }, recap()).status).toContain('INCREDIBLE');
   });
 });

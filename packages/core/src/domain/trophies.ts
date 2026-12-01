@@ -15,19 +15,18 @@ import { formatLocale, t, tn } from '../i18n';
  * Everything here is pure, so the rules are testable without a renderer.
  */
 
-export type TrophyId = 'dumbbell' | 'shoe' | 'drumstick' | 'book';
+export type TrophyId = 'dumbbell' | 'shoe' | 'drumstick';
 
 /**
- * Shelf order: the two body trophies, then food, then mind. Fixed regardless of
+ * Shelf order: the two body trophies, then food. Fixed regardless of
  * the order they were earned in, so the shelf reads the same for everyone.
  */
-export const TROPHY_IDS: readonly TrophyId[] = ['dumbbell', 'shoe', 'drumstick', 'book'];
+export const TROPHY_IDS: readonly TrophyId[] = ['dumbbell', 'shoe', 'drumstick'];
 
 export const TROPHY_LABEL: Record<TrophyId, string> = {
   dumbbell: t('Golden dumbbell'),
   shoe: t('Golden shoe'),
   drumstick: t('Golden drumstick'),
-  book: t('Golden book'),
 };
 
 /** How long a habit has to hold, in days. "A month", per the product owner. */
@@ -51,8 +50,6 @@ export const trophyRule = (id: TrophyId, profile: Pick<BodyProfile, 'trainingDay
       return t('{steps} steps every day for {days} days', { steps: STEP_TROPHY_DAILY_STEPS.toLocaleString(formatLocale()), days: TROPHY_DAYS });
     case 'drumstick':
       return t('Hitting your calorie and protein goals every day for {days} days', { days: TROPHY_DAYS });
-    case 'book':
-      return t('A mind-gym session every day for {days} days', { days: TROPHY_DAYS });
   }
 };
 
@@ -61,10 +58,9 @@ interface DayRecord {
   workout: boolean;
   steps: number;
   hitGoals: boolean;
-  mind: boolean;
 }
 
-const emptyDay = (): DayRecord => ({ workout: false, steps: 0, hitGoals: false, mind: false });
+const emptyDay = (): DayRecord => ({ workout: false, steps: 0, hitGoals: false });
 
 /**
  * A key's day, at noon. The day walks below step and compare at noon because
@@ -111,9 +107,6 @@ const buildDays = (events: HealthEvent[], profile: BodyProfile): Map<string, Day
         }
         break;
       }
-      case 'BRAIN_TRAINING':
-        record(key).mind = true;
-        break;
       case 'MEAL': {
         record(key);
         const list = mealsByDay.get(key) ?? [];
@@ -227,6 +220,5 @@ export const earnedTrophies = (
     earned.push('shoe');
   }
   if (hadConsecutiveDays(days, today, TROPHY_DAYS, (day) => day.hitGoals)) earned.push('drumstick');
-  if (hadConsecutiveDays(days, today, TROPHY_DAYS, (day) => day.mind)) earned.push('book');
   return earned;
 };

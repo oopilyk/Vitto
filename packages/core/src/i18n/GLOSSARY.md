@@ -54,12 +54,10 @@ friend texting.
 | Strength | Fuerza | 力量 |
 | Endurance | Resistencia | 耐力 |
 | Recovery | Recuperación | 恢复 |
-| Mind | Mente | 脑力 |
 | Living room | Sala | 客厅 |
 | Kitchen | Cocina | 厨房 |
 | Gym | Gimnasio | 健身房 |
-| Outdoors / Outside | Exterior | 户外 |
-| Study | Estudio | 书房 |
+| Cardio (Gym tab) | Cardio | 有氧 |
 | Home (tab) | Inicio | 首页 |
 | Food (tab) | Comida | 饮食 |
 | Today | Hoy | 今天 |

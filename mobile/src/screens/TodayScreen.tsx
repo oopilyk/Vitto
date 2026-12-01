@@ -26,8 +26,6 @@ import {
   type PetState,
   buildDailyRecap,
   calculateInsights,
-  findWordPuzzleEventForDate,
-  mindScoreLabel,
   toDateKey,
   tracksArea,
   describeSubMacros,
@@ -44,15 +42,18 @@ import {
   MEAL_SLOT_LABEL,
   mealSlotOf,
   caloriesMet,
+  SLEEP_GOAL_MINUTES,
+  sleepRecap,
 } from '@vitto/core';
 import { FitText } from '../components/FitText';
+import { formatMinutes } from '../services/minutes';
 import { NutrientRing } from '../components/NutrientRing';
 import { ChoiceRow, PressableScale, TextButton, DoneTextInput, Mark } from '../components/ui';
 import { askEditOrDelete, changeable, describeRow, historyRows } from './ActivityHistoryScreen';
 import { findScreenTimeForDate } from '../services/screenTimeMapping';
 import { colors, fonts, getColorScheme, layout, paletteOf, themedStyles, type ColorScheme } from '../theme';
 import { SETTINGS_MAX_WIDTH } from '../components/settingsKit';
-import { formatLocale, t, tn, tx, wordPuzzleAvailable } from '../i18n';
+import { formatLocale, t, tn, tx } from '../i18n';
 
 /** "Dinner · 330 kcal · Spicy tuna nigiri…": the slot and calories first, so truncation only cuts the name. */
 const mealLogName = (event: HealthEvent): string => {
@@ -80,9 +81,6 @@ interface Props {
   profile: BodyProfile;
   stepGoal: number;
   onStepGoalChange: (goal: number) => void;
-  onTrainMind: () => void;
-  /** Optional: the mind pillar hides the action until the navigation is wired. */
-  onOpenWordPuzzle?: () => void;
   /** "Full history →": the full activity history. */
   onOpenHistory?: () => void;
   /** Profile, for the history link when there is no history screen. */
@@ -163,8 +161,7 @@ const DEV_TROPHY_OPTIONS: { value: DevTrophyChoice; label: string; detail?: stri
   { value: 'dumbbell', label: 'Dumbbell' },
   { value: 'shoe', label: 'Shoe' },
   { value: 'drumstick', label: 'Drumstick' },
-  { value: 'book', label: 'Book' },
-  { value: 'all', label: 'All four' },
+  { value: 'all', label: 'All three' },
 ];
 /**
  * Built from the precedence list so a new ailment shows up here for free.
@@ -191,7 +188,6 @@ const DEV_FORM_OPTIONS: { value: DevFormChoice; label: string; detail?: string }
   { value: 'base', label: 'Base', detail: 'unevolved' },
   { value: 'runner', label: 'Runner', detail: 'evolved' },
   { value: 'lifter', label: 'Lifter', detail: 'evolved · strength' },
-  { value: 'scholar', label: 'Scholar', detail: 'evolved · mind' },
 ];
 
 const HOME_INDICATOR_INSET = Platform.OS === 'ios' ? 24 : 12;
@@ -210,8 +206,6 @@ export function TodayScreen({
   profile,
   stepGoal,
   onStepGoalChange,
-  onTrainMind,
-  onOpenWordPuzzle,
   onOpenProfile,
   onOpenHistory,
   onOpenFoodTrends,
@@ -317,9 +311,10 @@ export function TodayScreen({
     return historyRows(day.filter((event) => event.type !== 'STEP_ACTIVITY'));
   }, [events, todayKey]);
   const screenTimeToday = findScreenTimeForDate(events, today);
-  const wordPuzzleToday = findWordPuzzleEventForDate(events, todayKey);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `todayKey` stands in for `today`.
+  const sleep = useMemo(() => sleepRecap(events, today), [events, todayKey]);
 
-  const { gym, outdoors, mind, food, levelProgress } = recap;
+  const { gym, outdoors, food, levelProgress } = recap;
   // The same burned and remaining figures the Profile screen used to show.
   const burned = estimateCaloriesBurned(getEventsForDay(events, new Date()));
   const remaining = food.targets.calories - food.consumed.calories + burned;
@@ -390,17 +385,9 @@ export function TodayScreen({
             ) : null}
             {shows('movement', outdoors.steps > 0) ? (
               <Glance
-                label={t('OUTDOORS')}
+                label={t('STEPS')}
                 value={outdoors.steps > 0 ? `${Math.round(outdoors.steps / 100) / 10}k` : '0'}
                 on={outdoors.steps > 0}
-                c={c}
-              />
-            ) : null}
-            {shows('mind', mind.sessionCount > 0) ? (
-              <Glance
-                label={t('MIND')}
-                value={mind.sessionCount > 0 ? String(mind.sessionCount) : '—'}
-                on={mind.sessionCount > 0}
                 c={c}
               />
             ) : null}
@@ -579,7 +566,7 @@ export function TodayScreen({
           <Pillar
             c={c}
             night={night}
-            kicker={t('OUTDOORS')}
+            kicker={t('STEPS')}
             more={onOpenStepTrends ? { label: t('Trends & averages'), onPress: onOpenStepTrends } : undefined}
             done={outdoors.goalReached || outdoors.cardioDone}
             xp={outdoors.xp}
@@ -623,6 +610,46 @@ export function TodayScreen({
           </Pillar>
         ) : null}
 
+        {/* Sleep comes in from Apple Health only (there is no manual entry), so
+            the card shows once there is a night to show or Health to connect. */}
+        {sleep.lastNight || sleep.nightsLogged > 0 || onConnectHealth ? (
+          <Pillar
+            c={c}
+            night={night}
+            kicker={t('SLEEP')}
+            done={sleep.lastNight?.band === 'full'}
+            xp={sleep.lastNight?.xp || undefined}
+            headline={
+              sleep.lastNight
+                ? t('{duration} last night', { duration: formatMinutes(sleep.lastNight.minutes) })
+                : t('No sleep from last night yet')
+            }
+            detail={
+              sleep.lastNight
+                ? sleep.lastNight.band === 'full'
+                  ? t('{pet} woke up bright and rested.', { pet: petName })
+                  : sleep.lastNight.band === 'short'
+                    ? t('Enough to take the edge off. {pet} could use a longer night.', { pet: petName })
+                    : t('A short night. {pet} is running low on charge today.', { pet: petName })
+                : onConnectHealth
+                  ? t('Connect Apple Health and {pet} rests when you do: a full night restores its charge.', { pet: petName })
+                  : t('Your night comes in from Apple Health when you sync.')
+            }
+            progressPercent={sleep.lastNight ? Math.min(100, Math.round((sleep.lastNight.minutes / SLEEP_GOAL_MINUTES) * 100)) : undefined}
+            actions={onConnectHealth ? [{ label: t('Connect Apple Health'), onPress: onConnectHealth }] : undefined}
+          >
+            {sleep.averageMinutes !== null ? (
+              <Text style={[styles.caloriesLine, { color: c.soft }]}>
+                {t('{average} a night this week · {atGoal} of {nights} at 7h or more', {
+                  average: formatMinutes(sleep.averageMinutes),
+                  atGoal: sleep.nightsAtGoal,
+                  nights: sleep.nightsLogged,
+                })}
+              </Text>
+            ) : null}
+          </Pillar>
+        ) : null}
+
         {shows('training', gym.done) ? (
           <Pillar
             c={c}
@@ -650,42 +677,6 @@ export function TodayScreen({
                     .join(' · ') || t('Logged')
                 : t('{pet} trains hard when you do.', { pet: petName })
             }
-          />
-        ) : null}
-
-        {shows('mind', mind.sessionCount > 0) ? (
-          <Pillar
-            c={c}
-            night={night}
-            kicker={t('MIND')}
-            done={mind.sessionCount > 0}
-            xp={mind.xp}
-            headline={
-              mind.sessionCount > 0
-                ? mind.bestScore > 0
-                  ? t('Best score {score}', { score: mind.bestScore })
-                  : tn(mind.sessionCount, '{count} session', '{count} sessions')
-                : t('Nothing completed yet')
-            }
-            detail={
-              mind.sessionCount > 0
-                ? t('{rating} — {pet} felt you thinking.', { rating: mindScoreLabel(mind.bestScore), pet: petName })
-                : t('{pet} is up for a puzzle whenever you are.', { pet: petName })
-            }
-            actions={[
-              { label: t('Train the mind →'), onPress: onTrainMind },
-              // English only: the word puzzle is not offered in other languages.
-              ...(onOpenWordPuzzle && wordPuzzleAvailable()
-                ? [
-                    {
-                      label: wordPuzzleToday
-                        ? t('Word puzzle · done ({score})', { score: wordPuzzleToday.metadata.score })
-                        : t("Today's word puzzle →"),
-                      onPress: onOpenWordPuzzle,
-                    },
-                  ]
-                : []),
-            ]}
           />
         ) : null}
 
@@ -734,7 +725,7 @@ export function TodayScreen({
           ) : null}
           {todayLogs.length === 0 && recap.outdoors.steps === 0 ? (
             <Text style={[styles.activityEmpty, { color: c.soft }]}>
-              {t('Nothing yet today. Every workout, walk, meal and puzzle counts.')}
+              {t('Nothing yet today. Every workout, walk and meal counts.')}
             </Text>
           ) : (
             todayLogs.map(({ key, events: group }) => {
@@ -859,7 +850,7 @@ export function TodayScreen({
           <DevPanel
             c={c}
             title="Dev · force form"
-            hint="Moves level, endurance, strength and mind so the sprite, kicker and stat bars agree."
+            hint="Moves level, endurance and strength so the sprite, kicker and stat bars agree."
           >
             <ChoiceRow
               options={DEV_FORM_OPTIONS}

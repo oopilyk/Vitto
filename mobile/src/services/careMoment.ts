@@ -29,7 +29,6 @@ const PET_DELTA_KEYS: (keyof PetDelta)[] = [
   'legStrength',
   'endurance',
   'recovery',
-  'mind',
   'xp',
 ];
 

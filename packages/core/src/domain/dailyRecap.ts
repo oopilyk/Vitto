@@ -1,7 +1,7 @@
 import { tracksArea } from './careAreas';
 import type { BodyProfile } from './macroTargets';
 import { calculateMacroTargets, measurementSystemOf } from './macroTargets';
-import type { BrainTrainingMetadata, HealthEvent, MealMetadata, WorkoutMetadata } from './health';
+import type { HealthEvent, MealMetadata, WorkoutMetadata } from './health';
 import { XP_PER_LEVEL, xpToLevelUp, type PetState } from './pet';
 import {
   type MacroTotals,
@@ -27,7 +27,7 @@ import { formatLocale, t } from '../i18n';
  * between the dashboard streak and this screen.
  */
 
-export type Pillar = 'gym' | 'outdoors' | 'mind' | 'food';
+export type Pillar = 'gym' | 'outdoors' | 'food';
 
 /** The XP the engine actually granted an event, stamped onto its metadata at
  *  log time (see `recordEvent`). Absent on events logged before that existed. */
@@ -37,7 +37,6 @@ const xpOf = (event: HealthEvent): number =>
 const PILLAR_OF: Partial<Record<HealthEvent['type'], Pillar>> = {
   WORKOUT: 'gym',
   STEP_ACTIVITY: 'outdoors',
-  BRAIN_TRAINING: 'mind',
   MEAL: 'food',
   HYDRATION: 'food',
 };
@@ -83,20 +82,6 @@ export interface OutdoorsRecap {
   caloriesBurnedFromHealth: boolean;
 }
 
-export interface MindRecap {
-  sessionCount: number;
-  bestScore: number;
-  wordPuzzleDone: boolean;
-  xp: number;
-  /**
-   * Σ of the day's sessions' own "Mind Points" — the per-game scoreboard figure
-   * (`points` on the metadata), not xp. Only the games that keep a points scale
-   * report one; the rest contribute nothing rather than a fabricated zero-scale
-   * number.
-   */
-  points: number;
-}
-
 export interface FoodRecap {
   mealCount: number;
   consumed: MacroTotals;
@@ -125,17 +110,16 @@ export interface DailyRecap {
    * A day-start "pet total xp minus a snapshot" diff was tried instead and
    * reverted: it silently folded any of today's activity that happened
    * before the snapshot was taken into the snapshot itself, so a workout and
-   * a walk logged that morning vanished from the total and only a mind
-   * session played afterwards showed up. Per-event stamps can't do that —
+   * a walk logged that morning vanished from the total and only what was
+   * logged afterwards showed up. Per-event stamps can't do that —
    * every event that has one always counts.
    */
   xp: number;
   xpByPillar: Record<Pillar, number>;
   gym: GymRecap;
   outdoors: OutdoorsRecap;
-  mind: MindRecap;
   food: FoodRecap;
-  /** Overall daily progress, 0–100: the mean of the four pillars' own progress. */
+  /** Overall daily progress, 0–100: the mean of the three pillars' own progress. */
   dailyProgress: number;
   /** The meaningful, aggregated events — never one row per data update. */
   activity: RecapActivity[];
@@ -151,60 +135,6 @@ export interface DailyRecapInput {
   day?: Date;
 }
 
-const mindEventsForDay = (events: HealthEvent[], day: Date): HealthEvent<BrainTrainingMetadata>[] => {
-  const dayKey = toDateKey(day);
-  return events.filter((event): event is HealthEvent<BrainTrainingMetadata> => {
-    if (event.type !== 'BRAIN_TRAINING') return false;
-    const puzzleDate = (event.metadata as BrainTrainingMetadata).puzzleDate;
-    return puzzleDate ? puzzleDate === dayKey : isSameDay(event.occurredAt, day);
-  });
-};
-
-/**
- * The mind pillar on its own, for a caller that wants only this day's mind
- * numbers and has no reason to assemble a body profile, a pet and a step goal
- * to get them (the Mind hub's "MIND TODAY" line).
- *
- * {@link buildDailyRecap} returns exactly this object for its `mind` field, so
- * there is still only one derivation of these figures — this is the same code
- * reached by a cheaper door, never a second copy of it.
- *
- * **The two day rules here are deliberate, not an oversight.** What was played
- * is keyed on `puzzleDate` where one is set, so a word puzzle finished at
- * 00:30 still counts for the day it was *for*. The xp is keyed on the calendar
- * day the event actually occurred, because that is what `xpByPillar` and the
- * recap's top-line `xp` count — and a day's xp total that does not add up from
- * its own pillars would be a worse lie than a puzzle's xp landing on the
- * calendar day it was earned. So `mind.xp` is always exactly
- * `xpByPillar.mind`, and `mind.sessionCount` may legitimately count a session
- * whose xp is on the neighbouring day.
- */
-export const mindRecapForDay = (events: HealthEvent[], day: Date = new Date()): MindRecap => {
-  const sessions = mindEventsForDay(events, day);
-  const earnedToday = events.filter(
-    (event) => event.type === 'BRAIN_TRAINING' && isSameDay(event.occurredAt, day),
-  );
-  return {
-    sessionCount: sessions.length,
-    bestScore: sessions.reduce((best, event) => Math.max(best, event.metadata.score ?? 0), 0),
-    wordPuzzleDone: sessions.some((event) => event.metadata.game === 'wordPuzzle'),
-    xp: earnedToday.reduce((total, event) => total + xpOf(event), 0),
-    points: sessions.reduce((total, event) => total + Math.max(0, event.metadata.points ?? 0), 0),
-  };
-};
-
-/**
- * Which mind games were played on a given day, as their `BrainTrainingMetadata`
- * game ids — what a menu needs to mark a game "played today". A set rather than
- * a list because the only question ever asked of it is membership; playing the
- * same game twice is not a different answer.
- */
-export const mindGamesPlayedOn = (
-  events: HealthEvent[],
-  day: Date = new Date(),
-): ReadonlySet<BrainTrainingMetadata['game']> =>
-  new Set(mindEventsForDay(events, day).map((event) => event.metadata.game));
-
 export function buildDailyRecap({
   events,
   profile,
@@ -215,7 +145,7 @@ export function buildDailyRecap({
   const dayKey = toDateKey(day);
   const todays = events.filter((event) => isSameDay(event.occurredAt, day));
 
-  const xpByPillar: Record<Pillar, number> = { gym: 0, outdoors: 0, mind: 0, food: 0 };
+  const xpByPillar: Record<Pillar, number> = { gym: 0, outdoors: 0, food: 0 };
   let xp = 0;
   for (const event of todays) {
     const earned = xpOf(event);
@@ -271,9 +201,6 @@ export function buildDailyRecap({
     caloriesBurnedFromHealth: burned.fromHealth,
   };
 
-  // --- Mind ----------------------------------------------------------
-  const mind = mindRecapForDay(events, day);
-
   // --- Food --------------------------------------------------------
   const meals = getMealsForDay(events, day);
   const consumed = sumMealMacros(meals);
@@ -299,10 +226,9 @@ export function buildDailyRecap({
     waterGoalMl: WATER_GOAL_ML,
   };
 
-  // --- Overall progress: mean of the four pillars' own daily progress --
+  // --- Overall progress: mean of the three pillars' own daily progress --
   const gymProgress = gym.trainingDone ? 100 : 0;
   const outdoorsProgress = outdoors.cardioDone ? 100 : Math.min(100, outdoors.percent);
-  const mindProgress = mind.sessionCount > 0 ? 100 : 0;
   const foodProgress = meals.length > 0 ? Math.min(100, food.caloriePercent) : 0;
   // Only the pillars this pet's owner chose (see careAreas.ts): someone who
   // doesn't track food must be able to reach 100% without logging a meal.
@@ -310,7 +236,6 @@ export function buildDailyRecap({
     [
       ['training', gymProgress],
       ['movement', outdoorsProgress],
-      ['mind', mindProgress],
       ['nutrition', foodProgress],
     ] as const
   ).filter(([area]) => tracksArea(pet.careAreas, area));
@@ -338,15 +263,6 @@ export function buildDailyRecap({
   if (food.waterMl > 0) {
     activity.push({ id: 'water', label: t('Drank {amount} of water', { amount: formatWater(food.waterMl, measurementSystemOf(profile)) }) });
   }
-  if (mind.sessionCount > 0) {
-    activity.push({
-      id: 'mind',
-      label:
-        mind.sessionCount > 1
-          ? t('Completed {count} mind sessions', { count: mind.sessionCount })
-          : t('Completed a mind session'),
-    });
-  }
   if (steps > 0) {
     activity.push({
       id: 'steps',
@@ -370,7 +286,6 @@ export function buildDailyRecap({
     xpByPillar,
     gym,
     outdoors,
-    mind,
     food,
     dailyProgress,
     activity,

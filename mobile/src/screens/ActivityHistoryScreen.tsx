@@ -2,10 +2,8 @@ import { useState } from 'react';
 import { ActionSheetIOS, Platform, Pressable, Text, View } from 'react-native';
 import {
   careMomentCount,
-  BRAIN_GAME_LABEL,
   formatWater,
   waterMlOf,
-  type BrainTrainingMetadata,
   type HealthEvent,
   type HydrationMetadata,
   type MealMetadata,
@@ -39,12 +37,6 @@ export const describeEvent = (event: HealthEvent, system: MeasurementSystem = 'i
     // The day's count as of that sync.
     const steps = (event.metadata as Partial<StepMetadata> | undefined)?.steps;
     return typeof steps === 'number' ? t('Steps · {count}', { count: steps.toLocaleString(formatLocale()) }) : t('Steps');
-  }
-  if (event.type === 'BRAIN_TRAINING') {
-    const session = event.metadata as Partial<BrainTrainingMetadata>;
-    const name = (session.game && BRAIN_GAME_LABEL[session.game]) || t('Mind training');
-    // Only the games with a points scale report one; a bare score means different things per game.
-    return typeof session.points === 'number' ? t('{game} · {points} points', { game: name, points: session.points }) : name;
   }
   if (event.type === 'HYDRATION') {
     const ml = (event.metadata as Partial<HydrationMetadata> | undefined)?.ml;

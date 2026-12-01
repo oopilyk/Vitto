@@ -1,4 +1,4 @@
-import type { BrainTrainingMetadata, HealthEvent, HealthEventType, StepMetadata } from './health';
+import type { HealthEvent, HealthEventType, StepMetadata } from './health';
 
 export interface StreakSummary {
   currentStreak: number;
@@ -14,9 +14,8 @@ const toDateKey = (date: Date): string =>
 const startOfDay = (date: Date): Date => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
 /**
- * Which day an event counts toward. Defaults to its completion time, but a game whose
- * identity is fixed when it is opened -- WordPuzzle picks its puzzle date up front -- passes
- * its own `keyOf` so a session carried across midnight still credits the day it belongs to.
+ * Which day an event counts toward. Defaults to its completion time; an event stamped
+ * with its own day (a night's sleep, a day's step total) passes its own `keyOf`.
  */
 export type EventDateKey = (event: HealthEvent) => string;
 
@@ -103,7 +102,6 @@ const STREAK_QUALIFYING_TYPES: ReadonlySet<HealthEventType> = new Set<HealthEven
   'WORKOUT',
   'STEP_ACTIVITY',
   'MEAL',
-  'BRAIN_TRAINING',
 ]);
 
 /** The one rule: does this single event count toward the pet-care streak? */
@@ -115,21 +113,8 @@ export const isQualifyingStreakEvent = (event: HealthEvent): boolean => {
   return true;
 };
 
-/**
- * Which day a qualifying event counts toward. Mirrors `dailyRecap.ts`'s own
- * mind-session day rule: the timed brain games stamp the moment they finish,
- * so their completion time is their day, but the daily word puzzle fixes its
- * day when the board opens (`puzzleDate`) — a puzzle started at 11:58pm and
- * finished at 12:02am must still credit the day it was that user's puzzle
- * *for*, not whichever side of midnight the last tap landed on.
- */
-export const qualifyingEventDateKey: EventDateKey = (event) => {
-  if (event.type === 'BRAIN_TRAINING') {
-    const puzzleDate = (event.metadata as BrainTrainingMetadata).puzzleDate;
-    if (puzzleDate) return puzzleDate;
-  }
-  return occurredAtKey(event);
-};
+/** Which day a qualifying event counts toward: the day it happened. */
+export const qualifyingEventDateKey: EventDateKey = (event) => occurredAtKey(event);
 
 export const qualifyingEventsForStreak = (events: HealthEvent[]): HealthEvent[] =>
   events.filter(isQualifyingStreakEvent);

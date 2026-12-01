@@ -45,7 +45,6 @@ const STATUS: Record<Voice, Record<Feeling, string>> = {
     starving: t("I'm so hungry it's hard to think about anything else."),
     exhausted: t("I'm worn out and could use a gentle day."),
     sad: t("I've been feeling a bit lonely."),
-    foggy: t("My head is fuzzy. A puzzle together would help."),
     dying: t("I'm not doing well at all. Please look after me."),
   },
   hype: {
@@ -56,7 +55,6 @@ const STATUS: Record<Voice, Record<Feeling, string>> = {
     starving: t("I am RUNNING ON EMPTY. Food. Now. Please."),
     exhausted: t("Even I need a recharge. Wiped out."),
     sad: t("My spark's a bit dim. Come hang out!"),
-    foggy: t("Brain's buffering. Let's play something!"),
     dying: t("I'm in real trouble here. I need you."),
   },
   sharp: {
@@ -67,7 +65,6 @@ const STATUS: Record<Voice, Record<Feeling, string>> = {
     starving: t("Starving. I'd file a complaint if I had thumbs."),
     exhausted: t("Exhausted. This is on you."),
     sad: t("Ignored and unimpressed."),
-    foggy: t("My brain is mush. Fix that."),
     dying: t("I am barely hanging on. Not a joke."),
   },
   chill: {
@@ -78,7 +75,6 @@ const STATUS: Record<Voice, Record<Feeling, string>> = {
     starving: t("Properly hungry now, not gonna lie."),
     exhausted: t("Running low. Need to recharge."),
     sad: t("Been a bit flat lately."),
-    foggy: t("Head's a little cloudy."),
     dying: t("I'm in rough shape. Could use some care."),
   },
 };
@@ -86,11 +82,10 @@ const STATUS: Record<Voice, Record<Feeling, string>> = {
 /** How the week went, from its numbers: 0 nothing logged, 3 a strong one. */
 type Tier = 0 | 1 | 2 | 3;
 export const weekTier = (recap: WeeklyRecap): Tier => {
-  const active = recap.workouts + recap.mealDays + recap.mindSessions + recap.stepGoalDays;
+  const active = recap.workouts + recap.mealDays + recap.stepGoalDays;
   if (active === 0) return 0;
-  const score =
-    Math.min(recap.workouts, 4) / 4 + recap.mealDays / 7 + recap.stepGoalDays / 7 + Math.min(recap.mindSessions, 3) / 3;
-  return score >= 2.4 ? 3 : score >= 1.2 ? 2 : 1;
+  const score = Math.min(recap.workouts, 4) / 4 + recap.mealDays / 7 + recap.stepGoalDays / 7;
+  return score >= 1.8 ? 3 : score >= 0.9 ? 2 : 1;
 };
 
 const OWNER: Record<Voice, Record<Tier, string>> = {
@@ -126,7 +121,6 @@ const weekFacts = (recap: WeeklyRecap): string => {
   if (recap.workouts > 0) parts.push(tn(recap.workouts, '{count} workout', '{count} workouts'));
   if (recap.mealDays > 0) parts.push(tn(recap.mealDays, '{count} day of meals logged', '{count} days of meals logged'));
   if (recap.stepGoalDays > 0) parts.push(tn(recap.stepGoalDays, 'the step goal once', 'the step goal {count} times'));
-  if (recap.mindSessions > 0) parts.push(tn(recap.mindSessions, '{count} mind game', '{count} mind games'));
   if (parts.length === 0) return '';
   const list =
     parts.length === 1

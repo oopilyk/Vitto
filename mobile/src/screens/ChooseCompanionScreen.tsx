@@ -51,7 +51,7 @@ const DONE_MS = 3500;
 const SHEET_ROOM = 230;
 
 /** The order ROOM_THEME_PREVIEWS draws each theme's rooms in. */
-const ROOM_NAMES = [t('Living room'), t('Kitchen'), t('Gym'), t('Study'), t('Outside')] as const;
+const ROOM_NAMES = [t('Living room'), t('Kitchen'), t('Gym')] as const;
 /**
  * The hero's height for its width. A little under square: the living room is
  * 2:3 and the others 3:5, so this keeps each room's middle (where the pet and

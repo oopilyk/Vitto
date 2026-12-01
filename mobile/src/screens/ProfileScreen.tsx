@@ -80,7 +80,6 @@ const TROPHY_ART: Record<TrophyId, ReturnType<typeof require>> = {
   dumbbell: require('../../assets/trophies/dumbbell.png'),
   shoe: require('../../assets/trophies/shoe.png'),
   drumstick: require('../../assets/trophies/drumstick.png'),
-  book: require('../../assets/trophies/book.png'),
 };
 
 /** Achievement rows shown before "Show all". */

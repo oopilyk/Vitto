@@ -34,7 +34,7 @@ export interface EnvironmentButtonProps {
   outlineSource: ImageSourcePropType;
   /**
    * The word under the icon. Icons alone did not say where they went: the
-   * lamp is home and the book is the mind games, which nobody guessed.
+   * lamp is home, which nobody guessed.
    */
   label: string;
   isActive: boolean;

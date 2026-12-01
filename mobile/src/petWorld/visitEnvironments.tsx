@@ -3,14 +3,12 @@ import type { EnvironmentDressing } from './EnvironmentStage';
 import { gymEnvironment } from './GymEnvironment';
 import { kitchenEnvironment } from './KitchenEnvironment';
 import { mainEnvironment } from './MainEnvironment';
-import { outsideEnvironment } from './OutsideEnvironment';
-import { studyEnvironment } from './StudyEnvironment';
 import type { EnvironmentId } from './types';
 
 /**
  * A friend's rooms, for visiting.
  *
- * The same five scenes the user's own pet lives in — same art, same lift, same
+ * The same three scenes the user's own pet lives in — same art, same lift, same
  * day/night tints — built through the existing factories so a room can never
  * look different when it is someone else's. The one change is that every
  * scene's `controls` are stripped: visiting is looking, not doing, so there is
@@ -30,8 +28,6 @@ export const visitEnvironments = (): Record<EnvironmentId, EnvironmentDressing> 
     main: quiet(mainEnvironment({})),
     kitchen: quiet(kitchenEnvironment({ onChooseFood: noop })),
     gym: quiet(gymEnvironment({ onStartWorkout: noop })),
-    outside: quiet(outsideEnvironment({ onLogRun: noop })),
-    study: quiet(studyEnvironment({ onTrainMind: noop })),
   };
 };
 
@@ -47,10 +43,6 @@ export const placeToEnvironment = (place: SocialPetPlace): EnvironmentId => {
       return 'kitchen';
     case 'gym':
       return 'gym';
-    case 'outdoors':
-      return 'outside';
-    case 'study':
-      return 'study';
     case 'home':
     default:
       return 'main';

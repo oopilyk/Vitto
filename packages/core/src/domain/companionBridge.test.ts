@@ -88,7 +88,7 @@ describe('what the person chose not to track', () => {
   it('tells the companion, so the pet never nags about it', () => {
     const pet = createPet('u', 'Miso');
     // The pet's own setting, chosen by its owner.
-    const life = buildLifeContext({ pet: { ...pet, careAreas: ['training', 'mind'] }, events: [], profile, stepGoal: 8000, now: NOW });
+    const life = buildLifeContext({ pet: { ...pet, careAreas: ['training'] }, events: [], profile, stepGoal: 8000, now: NOW });
     expect(life.today.skips).toEqual(['food', 'steps']);
     // Survives the server's sanitizer, which drops anything it does not know.
     expect(sanitizeLifeContext(JSON.parse(JSON.stringify(life))).today.skips).toEqual(['food', 'steps']);

@@ -1,5 +1,5 @@
 import { useMemo, Fragment, useEffect, useState, type ReactNode } from "react";
-import {  isCareMoment, liveEvents, DEFAULT_MEASUREMENT_SYSTEM, unitsFor,type BodyProfile, type BrainTrainingMetadata, FOCUS_AREAS, type FocusArea, type HealthEvent, type MealAnalysis, type MealMetadata, PROFILE_SURVEY_DEFAULTS, PetHealthEngine, type PetReaction, type PetState, SupabaseRepository, type WorkoutMetadata, applyDelta, applyTimeDecay, calculateMacroTargets, calculateStreaks, createPet, errorMessage, estimateCaloriesBurned, getEventsForDay, getMealsForDay, getSession, isUsernameAvailable, mindScoreLabel, normalizeUsername, onAuthStateChange, usernameError, signInWithEmail, signOut, signUpWithEmail, sumMealMacros, withSurveyDefaults } from '@vitto/core';
+import {  isCareMoment, liveEvents, DEFAULT_MEASUREMENT_SYSTEM, unitsFor,type BodyProfile, FOCUS_AREAS, type FocusArea, type HealthEvent, type MealAnalysis, type MealMetadata, PROFILE_SURVEY_DEFAULTS, PetHealthEngine, type PetReaction, type PetState, SupabaseRepository, type WorkoutMetadata, applyDelta, applyTimeDecay, calculateMacroTargets, calculateStreaks, createPet, errorMessage, estimateCaloriesBurned, getEventsForDay, getMealsForDay, getSession, isUsernameAvailable, normalizeUsername, onAuthStateChange, usernameError, signInWithEmail, signOut, signUpWithEmail, sumMealMacros, withSurveyDefaults } from '@vitto/core';
 import { MockHealthDataProvider } from "./services/healthDataProvider";
 import { LocalRepository } from "./services/localRepository";
 import { MealCapture } from "./components/MealCapture";
@@ -10,7 +10,6 @@ import { isSupabaseConfigured } from "./services/supabaseClient";
 import { ProfilePage } from "./components/ProfilePage";
 import { WorkoutFlow } from "./components/WorkoutFlow";
 import { Onboarding } from "./components/Onboarding";
-import { MindGym } from "./components/MindGym";
 import { FatSecretCredit } from "./components/FatSecretCredit";
 import { playCelebrationSound, playMealSound, playMunchSound } from "./services/mealFeedback";
 
@@ -31,7 +30,6 @@ const STREAK_MILESTONE_BONUS_XP = 25;
 const CARE_EVENT_LABEL: Partial<Record<HealthEvent["type"], string>> = {
   WORKOUT: "Trained together",
   STEP_ACTIVITY: "Went exploring",
-  BRAIN_TRAINING: "Trained your mind",
   SCREEN_TIME: "Screen check-in",
 };
 const withTimeout = <T,>(promise: Promise<T>, message: string) => Promise.race([
@@ -86,7 +84,6 @@ function App() {
   const [showMealCapture, setShowMealCapture] = useState(false);
   const [view, setView] = useState<"pet" | "profile">("pet");
   const [showWorkout, setShowWorkout] = useState(false);
-  const [showMindGym, setShowMindGym] = useState(false);
   const [stepGoal, setStepGoal] = useState(10000);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [accountDataReady, setAccountDataReady] =
@@ -311,11 +308,6 @@ function App() {
     await recordEvent(makeEvent<MealMetadata>(userId, "MEAL", metadata));
     setShowMealCapture(false);
   };
-  const trainMind = () => setShowMindGym(true);
-  const completeMindSession = async (metadata: BrainTrainingMetadata) => {
-    await recordEvent(makeEvent<BrainTrainingMetadata>(userId, "BRAIN_TRAINING", metadata));
-    setShowMindGym(false);
-  };
   const startFeeding = (imageUrl: string | null, grade: MealAnalysis["grade"]) => {
     setFeedingImage(imageUrl);
     setFeedingGrade(grade);
@@ -346,13 +338,6 @@ function App() {
   const todaysEvents = getEventsForDay(events, today);
   const todaysMeals = getMealsForDay(events, today);
   const todaysNonMealEvents = todaysEvents.filter((event) => event.type !== "MEAL");
-  const todaysMindSessions = todaysEvents.filter(
-    (event): event is HealthEvent<BrainTrainingMetadata> => event.type === "BRAIN_TRAINING",
-  );
-  const bestMindScore = todaysMindSessions.reduce(
-    (best, event) => Math.max(best, event.metadata.score),
-    0,
-  );
   const consumed = sumMealMacros(todaysMeals);
   const burned = estimateCaloriesBurned(todaysEvents);
   const remaining = targets.calories - consumed.calories + burned;
@@ -541,7 +526,7 @@ function App() {
             </div>
             {todaysNonMealEvents.length === 0 ? (
               <p className="empty">
-                Log a workout, sync steps, or train your mind to see it here.
+                Log a workout or sync steps to see it here.
               </p>
             ) : (
               todaysNonMealEvents.map((event) => (
@@ -566,35 +551,6 @@ function App() {
     movement: (
       <Fragment key="movement">
           <div className="steps-panel"><div><p className="kicker">TODAY'S EXPLORING</p><h3>{steps.toLocaleString()} <small>/ {stepGoal.toLocaleString()} steps</small></h3><p>{livePet.name} {steps ? "explored with you today." : "is waiting for today's adventure."}</p></div><label>Daily goal<input type="number" min="1000" max="100000" value={stepGoal} onChange={(event) => setStepGoal(Number(event.target.value) || 1000)} /></label></div>
-      </Fragment>
-    ),
-    mind: (
-      <Fragment key="mind">
-          <div className="steps-panel mind-panel">
-            <div>
-              <p className="kicker">TODAY'S THINKING</p>
-              <h3>
-                {bestMindScore || "—"}{" "}
-                <small>
-                  best mind score
-                  {todaysMindSessions.length
-                    ? ` · ${todaysMindSessions.length} session${todaysMindSessions.length > 1 ? "s" : ""}`
-                    : ""}
-                </small>
-              </h3>
-              <p>
-                {todaysMindSessions.length
-                  ? `${mindScoreLabel(bestMindScore)} — ${livePet.name} felt you thinking.`
-                  : `${livePet.name} is up for a puzzle whenever you are.`}
-              </p>
-              <p className="mind-stat-line">
-                Mind <i><em style={{ width: `${livePet.mind}%` }} /></i> <b>{livePet.mind}</b>/100
-              </p>
-            </div>
-            <button className="text-button mind-panel-start" onClick={trainMind}>
-              Train your mind <span>→</span>
-            </button>
-          </div>
       </Fragment>
     ),
   };
@@ -708,7 +664,7 @@ function App() {
         >
           <div className="pet-stats-hud">
             <p className="kicker">VITALS</p>
-            {[["Push", livePet.pushingStrength], ["Pull", livePet.pullingStrength], ["Legs", livePet.legStrength], ["Endurance", livePet.endurance], ["Mind", livePet.mind], ["Health", livePet.health]].map(([label, value]) => (
+            {[["Push", livePet.pushingStrength], ["Pull", livePet.pullingStrength], ["Legs", livePet.legStrength], ["Endurance", livePet.endurance], ["Health", livePet.health]].map(([label, value]) => (
               <div className="hud-stat" key={label as string}>
                 <span>{label as string}</span>
                 <i><em style={{ width: `${value as number}%` }} /></i>
@@ -764,14 +720,6 @@ function App() {
               </span>
               <strong>+</strong>
             </button>
-            <button onClick={trainMind}>
-              <span className="action-icon lilac">✻</span>
-              <span>
-                <b>Train your mind</b>
-                <small>Sharpen focus</small>
-              </span>
-              <strong>+</strong>
-            </button>
             <button className="action-soon" disabled title="Not built yet">
               <span className="action-icon slate">▢</span>
               <span>
@@ -796,7 +744,6 @@ function App() {
         />
       )}
       {showWorkout && <WorkoutFlow onFinish={completeWorkout} onClose={() => setShowWorkout(false)} />}
-      {showMindGym && <MindGym onFinish={completeMindSession} onClose={() => setShowMindGym(false)} />}
     </>
   );
 }

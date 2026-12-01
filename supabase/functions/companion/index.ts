@@ -222,7 +222,9 @@ class Companion {
     const { data, error } = await this.db.from('companion_events').select('*').match(this.owner)
       .gte('occurred_at', iso(now - windowMs)).order('occurred_at', { ascending: false }).limit(HISTORY_EVENTS);
     if (error) throw error;
-    return (data ?? []).map(toEvent);
+    // Rows of a type since retired (the mind games' BRAIN_GAME_PLAYED) are left
+    // in the table and never read.
+    return (data ?? []).filter((row) => (COMPANION_EVENT_TYPES as readonly string[]).includes(row.type)).map(toEvent);
   }
 
   async memories(): Promise<CompanionMemory[]> {
@@ -581,6 +583,9 @@ Deno.serve(async (request) => {
 
     if (action === 'event') {
       const type = body?.event?.type;
+      // App builds from before the mind games were retired still send their
+      // sessions. Taken and dropped, so those builds see no error.
+      if (type === 'BRAIN_GAME_PLAYED') return json({ state: await companion.loadState(now, life?.pet.temperament, life?.pet.dials) });
       if (!(COMPANION_EVENT_TYPES as readonly string[]).includes(type)) return json({ error: 'Unknown event.' }, 400);
       // Clamped into the recent past, never restamped as "now": an old event from
       // a health backfill must not look fresh, or the pet would react to a workout

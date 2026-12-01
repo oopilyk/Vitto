@@ -6,12 +6,11 @@ import { t } from '../i18n';
  * rather than a registry/plugin system — a scene is one more union member and
  * one more entry in the record `EnvironmentStage` takes, not a new abstraction.
  */
-export type EnvironmentId = 'main' | 'kitchen' | 'gym' | 'outside' | 'study';
+export type EnvironmentId = 'main' | 'kitchen' | 'gym';
 
 /**
- * Where the pet is, in the words the buttons that take you there already use --
- * "Living room" and "Outdoors" are what the action row calls those two, so the
- * readout and the control agree.
+ * Where the pet is, in the words the buttons that take you there already use,
+ * so the readout and the control agree.
  *
  * Keyed on the whole union, so a new scene has to be named here or the build
  * fails rather than the HUD quietly saying nothing about where the pet went.
@@ -20,8 +19,6 @@ export const ENVIRONMENT_LABEL: Record<EnvironmentId, string> = {
   main: t('Living room'),
   kitchen: t('Kitchen'),
   gym: t('Gym'),
-  outside: t('Outdoors'),
-  study: t('Study'),
 };
 
 /**

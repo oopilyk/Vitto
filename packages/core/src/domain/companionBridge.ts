@@ -8,7 +8,7 @@ import { bondFor } from './bond';
 import { describeLoggedEvent } from './careToast';
 import { buildDailyRecap } from './dailyRecap';
 import { activeFoodEffects } from './foodEffects';
-import type { BrainTrainingMetadata, HealthEvent, MealMetadata, SleepMetadata, StepMetadata, WeightUnit, WorkoutMetadata } from './health';
+import type { HealthEvent, MealMetadata, SleepMetadata, StepMetadata, WeightUnit, WorkoutMetadata } from './health';
 import { calorieEstimate } from './macros';
 import type { BodyProfile } from './macroTargets';
 import { personalRecords } from './personalRecords';
@@ -36,15 +36,6 @@ import { formatLocale, t } from '../i18n';
  * are wrapped for translation. Only `proposalProblem`, whose text the person
  * reads, is.
  */
-
-const GAME_NAMES: Partial<Record<BrainTrainingMetadata['game'], string>> = {
-  math: 'quick maths',
-  reading: 'read and recall',
-  wordPuzzle: 'the daily word puzzle',
-  countryGuess: 'guess the country',
-  fourCorners: 'four corners trivia',
-  petJeopardy: 'pet jeopardy',
-};
 
 const CARDIO_KINDS: ReadonlyArray<readonly [needle: string, kind: string]> = [
   ['swim', 'swimming'], ['run', 'running'], ['jog', 'running'], ['cycl', 'cycling'], ['bike', 'cycling'],
@@ -144,14 +135,6 @@ export const toCompanionEvent = (event: HealthEvent, extras: BridgeExtras = {}):
       const type = m.asleepMinutes >= 7 * 60 ? 'SLEEP_GOAL_REACHED' : m.asleepMinutes < 5.5 * 60 ? 'POOR_SLEEP' : 'SLEEP_LOGGED';
       return { ...at, type, metadata: { summary, hours: Math.round((m.asleepMinutes / 60) * 10) / 10 } };
     }
-    case 'BRAIN_TRAINING': {
-      const m = event.metadata as BrainTrainingMetadata;
-      return {
-        ...at,
-        type: 'BRAIN_GAME_PLAYED',
-        metadata: clean({ summary, game: GAME_NAMES[m.game] ?? 'a mind game', score: m.score, correct: m.correct, total: m.total }),
-      };
-    }
     case 'HYDRATION':
       // Only the goal is worth a word; a cup on its own passes in silence.
       return extras.reachedWaterGoal
@@ -164,7 +147,7 @@ export const toCompanionEvent = (event: HealthEvent, extras: BridgeExtras = {}):
 
 /** How each ailment reads as a feeling the pet would own. */
 const STATUS_LABEL: Record<PetAilment, string> = {
-  dying: 'Very weak', starving: 'Hungry', exhausted: 'Worn out', sad: 'Lonely', foggy: 'Foggy-headed',
+  dying: 'Very weak', starving: 'Hungry', exhausted: 'Worn out', sad: 'Lonely',
 };
 
 const SPECIES: Record<string, string> = {
@@ -206,7 +189,6 @@ export const buildLifeContext = (input: {
       ['nutrition', 'food'],
       ['training', 'workouts'],
       ['movement', 'steps'],
-      ['mind', 'mind'],
     ] as const
   )
     .filter(([area]) => !tracksArea(input.pet.careAreas, area))
@@ -237,7 +219,7 @@ export const buildLifeContext = (input: {
     foodTags: activeFoodEffects(events, now).map((effect) => effect.label),
     energy: pet.energy / 100,
     charge: chargeOf(pet) / 100,
-    needs: { nutrition: pet.nutrition, energy: pet.energy, happiness: pet.happiness, mind: pet.mind },
+    needs: { nutrition: pet.nutrition, energy: pet.energy, happiness: pet.happiness },
     bond: bond.stage,
     silentDays: bond.silentDays,
     // Their strength, as the Strength map scores it, so a gym question gets a real answer.
@@ -270,7 +252,6 @@ export const buildLifeContext = (input: {
             },
           }
         : {}),
-      mindSessions: recap.mind.sessionCount,
       sleepHoursLastNight: typeof asleep === 'number' ? Math.round((asleep / 60) * 10) / 10 : null,
       careStreakDays: streak.currentStreak,
       loggedSomethingToday: streak.todayQualifies,

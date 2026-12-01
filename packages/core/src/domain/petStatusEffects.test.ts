@@ -10,7 +10,6 @@ const pet = (over: Partial<ReturnType<typeof createPet>> = {}) => ({
   nutrition: 80,
   energy: 80,
   happiness: 80,
-  mind: 80,
   ...over,
 });
 
@@ -20,15 +19,15 @@ describe('getStatusEffects', () => {
   it('lists every ailment at once, not just the worst one', () => {
     // The sprite and headline only ever show the highest-precedence ailment, so a
     // pet with three things wrong looks identical to one with a single problem.
-    expect(ids(pet({ nutrition: 10, happiness: 10, mind: 5 }))).toEqual(
-      expect.arrayContaining(['starving', 'sad', 'foggy']),
+    expect(ids(pet({ nutrition: 10, energy: 10, happiness: 10 }))).toEqual(
+      expect.arrayContaining(['starving', 'exhausted', 'sad']),
     );
   });
 
   it('orders debuffs worst first', () => {
-    const order = ids(pet({ health: 10, nutrition: 10, mind: 5 }));
+    const order = ids(pet({ health: 10, nutrition: 10, happiness: 10 }));
     expect(order.indexOf('dying')).toBeLessThan(order.indexOf('starving'));
-    expect(order.indexOf('starving')).toBeLessThan(order.indexOf('foggy'));
+    expect(order.indexOf('starving')).toBeLessThan(order.indexOf('sad'));
   });
 
   it('reports the health drain only when the need is low enough to cause one', () => {
@@ -61,24 +60,24 @@ describe('getStatusEffects', () => {
 
   it('says nothing about a pet that is neither thriving nor ailing', () => {
     // A middling pet should show an empty tray, not a row of "you are fine" chips.
-    expect(ids(pet({ nutrition: 45, energy: 45, happiness: 45, mind: 45 }))).toEqual([]);
+    expect(ids(pet({ nutrition: 45, energy: 45, happiness: 45 }))).toEqual([]);
   });
 
   it('hides buffs while anything is wrong', () => {
-    // A foggy pet with high needs is genuinely regenerating health, but showing
-    // "Thriving" next to "Foggy" reads as a contradiction. The debuff wins.
-    const foggyButFed = pet({ mind: 5, nutrition: 80, energy: 80, happiness: 80 });
-    expect(ids(foggyButFed)).toEqual(['foggy']);
+    // A sleepy pet with high needs is genuinely regenerating health, but showing
+    // "Thriving" next to "Sleepy" reads as a contradiction. The debuff wins.
+    const sleepyButFed = pet({ nutrition: 80, energy: 80, happiness: 80, charge: SLEEPY_ENERGY_THRESHOLD - 5 });
+    expect(ids(sleepyButFed)).toEqual(['sleepy']);
   });
 
   it('shows the buff again once the debuff clears', () => {
-    expect(ids(pet({ mind: 80, nutrition: 80, energy: 80, happiness: 80 }))).toEqual(['thriving']);
+    expect(ids(pet({ nutrition: 80, energy: 80, happiness: 80 }))).toEqual(['thriving']);
   });
 
   it('only ever shows one kind at a time', () => {
     const kinds = (p: ReturnType<typeof pet>) =>
       new Set(getStatusEffects(p).map((effect) => effect.kind));
-    expect(kinds(pet({ mind: 5, nutrition: 80, energy: 80, happiness: 80 }))).toEqual(new Set(['debuff']));
+    expect(kinds(pet({ nutrition: 80, energy: 80, happiness: 80, charge: SLEEPY_ENERGY_THRESHOLD - 5 }))).toEqual(new Set(['debuff']));
     expect(kinds(pet({ nutrition: 80, energy: 80, happiness: 80 }))).toEqual(new Set(['buff']));
   });
 });

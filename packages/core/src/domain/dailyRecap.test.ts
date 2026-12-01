@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type {
-  BrainTrainingMetadata,
   HealthEvent,
   HealthEventType,
   MealMetadata,
   StepMetadata,
   WorkoutMetadata,
 } from './health';
-import { buildDailyRecap, mindGamesPlayedOn, mindRecapForDay } from './dailyRecap';
+import { buildDailyRecap } from './dailyRecap';
 import { PROFILE_SURVEY_DEFAULTS, type BodyProfile } from './macroTargets';
 import type { PetState } from './pet';
 
@@ -54,7 +53,6 @@ const pet: PetState = {
   legStrength: 10,
   endurance: 20,
   recovery: 20,
-  mind: 20,
   mood: 'content',
   adoptedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -74,7 +72,6 @@ describe('buildDailyRecap', () => {
     expect(recap.xp).toBe(0);
     expect(recap.gym.done).toBe(false);
     expect(recap.outdoors.steps).toBe(0);
-    expect(recap.mind.sessionCount).toBe(0);
     expect(recap.food.mealCount).toBe(0);
     expect(recap.dailyProgress).toBe(0);
     expect(recap.activity).toEqual([]);
@@ -116,7 +113,7 @@ describe('buildDailyRecap', () => {
     const recap = buildDailyRecap({ events, profile, pet, stepGoal: 10000, day });
 
     expect(recap.xp).toBe(23);
-    expect(recap.xpByPillar).toEqual({ gym: 15, outdoors: 8, mind: 0, food: 0 });
+    expect(recap.xpByPillar).toEqual({ gym: 15, outdoors: 8, food: 0 });
   });
 
   it('treats an event with no stamped xpAwarded as zero XP rather than throwing', () => {
@@ -183,7 +180,7 @@ describe('buildDailyRecap', () => {
     // A day-start "pet total minus a snapshot" diff was tried and reverted
     // here: it silently folded whichever pillars ran before the snapshot was
     // taken into the snapshot itself, so only the last thing logged (e.g. a
-    // mind session) ever showed up. Per-event stamps can't do that.
+    // meal) ever showed up. Per-event stamps can't do that.
     const events: HealthEvent[] = [
       makeEvent<WorkoutMetadata & { xpAwarded: number }>('WORKOUT', onDay('07:00'), {
         workoutType: 'strength',
@@ -203,20 +200,12 @@ describe('buildDailyRecap', () => {
         treats: false,
         xpAwarded: 10,
       }),
-      makeEvent<BrainTrainingMetadata & { xpAwarded: number }>('BRAIN_TRAINING', onDay('20:00'), {
-        game: 'math',
-        correct: 8,
-        total: 10,
-        durationSeconds: 90,
-        score: 80,
-        xpAwarded: 18,
-      }),
     ];
 
     const recap = buildDailyRecap({ events, profile, pet, stepGoal: 10000, day });
 
-    expect(recap.xp).toBe(64);
-    expect(recap.xpByPillar).toEqual({ gym: 20, outdoors: 16, food: 10, mind: 18 });
+    expect(recap.xp).toBe(46);
+    expect(recap.xpByPillar).toEqual({ gym: 20, outdoors: 16, food: 10 });
   });
 
   it('aggregates multiple workouts into one gym summary', () => {
@@ -312,154 +301,8 @@ describe('buildDailyRecap', () => {
     expect(buildDailyRecap({ events: [water(0)], profile, pet, stepGoal: 10000, day }).food.someMealsUnanalyzed).toBe(true);
   });
 
-  it('keys mind sessions on puzzleDate when set, so a late-night puzzle still counts for its day', () => {
-    const events: HealthEvent[] = [
-      makeEvent<BrainTrainingMetadata>('BRAIN_TRAINING', localAt(11, 0, 30), {
-        game: 'wordPuzzle',
-        correct: 4,
-        total: 5,
-        durationSeconds: 90,
-        score: 80,
-        puzzleDate: '2026-09-10',
-      }),
-    ];
-
-    const recap = buildDailyRecap({ events, profile, pet, stepGoal: 10000, day });
-
-    expect(recap.mind.sessionCount).toBe(1);
-    expect(recap.mind.wordPuzzleDone).toBe(true);
-  });
-
   it('reports level progress straight from the pet, never a second copy', () => {
     const recap = buildDailyRecap({ events: [], profile, pet, stepGoal: 10000, day });
     expect(recap.levelProgress).toEqual({ level: 3, xpIntoLevel: 42, xpForLevel: 100 });
-  });
-});
-
-describe('mindRecapForDay', () => {
-  const mindEvent = (
-    occurredAt: string,
-    metadata: Partial<BrainTrainingMetadata> & Pick<BrainTrainingMetadata, 'game'>,
-  ) =>
-    makeEvent<BrainTrainingMetadata>('BRAIN_TRAINING', occurredAt, {
-      correct: 3,
-      total: 4,
-      durationSeconds: 60,
-      score: 75,
-      ...metadata,
-    });
-
-  it('sums the xp the engine actually stamped on that day’s mind sessions', () => {
-    // Arrange
-    const events: HealthEvent[] = [
-      mindEvent(localAt(10, 9, 0), { game: 'fourCorners', xpAwarded: 18 }),
-      mindEvent(localAt(10, 10, 0), { game: 'petJeopardy', xpAwarded: 40 }),
-      mindEvent(localAt(9, 10, 0), { game: 'math', xpAwarded: 20 }),
-    ];
-
-    // Act
-    const mind = mindRecapForDay(events, day);
-
-    // Assert
-    expect(mind.xp).toBe(58);
-    expect(mind.sessionCount).toBe(2);
-  });
-
-  it('sums the mind points the scored games reported, ignoring games that report none', () => {
-    // Arrange
-    const events: HealthEvent[] = [
-      mindEvent(localAt(10, 9, 0), { game: 'fourCorners', points: 240 }),
-      mindEvent(localAt(10, 10, 0), { game: 'wordGarden', points: 60 }),
-      mindEvent(localAt(10, 11, 0), { game: 'reading' }),
-    ];
-
-    // Act
-    const mind = mindRecapForDay(events, day);
-
-    // Assert
-    expect(mind.points).toBe(300);
-  });
-
-  it('reports zero for a day with no mind sessions at all', () => {
-    // Arrange / Act
-    const mind = mindRecapForDay([], day);
-
-    // Assert
-    expect(mind).toEqual({
-      sessionCount: 0,
-      bestScore: 0,
-      wordPuzzleDone: false,
-      xp: 0,
-      points: 0,
-    });
-  });
-
-  it('keeps the day s mind xp adding up to the pillar, even when a puzzle is keyed to another day', () => {
-    // Arrange — finished after midnight, but it is the 10th's puzzle. The
-    // session counts for the 10th; the xp was granted on the 11th.
-    const events: HealthEvent[] = [
-      mindEvent(localAt(11, 0, 30), {
-        game: 'wordPuzzle',
-        xpAwarded: 22,
-        puzzleDate: '2026-09-10',
-      }),
-    ];
-
-    // Act
-    const recap = buildDailyRecap({ events, profile, pet, stepGoal: 10000, day });
-
-    // Assert
-    expect(recap.mind.sessionCount).toBe(1);
-    expect(recap.mind.wordPuzzleDone).toBe(true);
-    expect(recap.mind.xp).toBe(recap.xpByPillar.mind);
-  });
-
-  it('is the same figure the full daily recap reports, never a second derivation', () => {
-    // Arrange
-    const events: HealthEvent[] = [
-      mindEvent(localAt(10, 9, 0), { game: 'countryGuess', xpAwarded: 14, points: 30 }),
-    ];
-
-    // Act
-    const recap = buildDailyRecap({ events, profile, pet, stepGoal: 10000, day });
-
-    // Assert
-    expect(recap.mind).toEqual(mindRecapForDay(events, day));
-  });
-});
-
-describe('mindGamesPlayedOn', () => {
-  const mindEvent = (occurredAt: string, metadata: Partial<BrainTrainingMetadata> & Pick<BrainTrainingMetadata, 'game'>) =>
-    makeEvent<BrainTrainingMetadata>('BRAIN_TRAINING', occurredAt, {
-      correct: 4,
-      total: 5,
-      durationSeconds: 40,
-      score: 80,
-      ...metadata,
-    });
-
-  it('reports every game id recorded that day, so a hub can mark them played', () => {
-    // Arrange
-    const events: HealthEvent[] = [
-      mindEvent(localAt(10, 9, 0), { game: 'fourCorners' }),
-      mindEvent(localAt(9, 9, 0), { game: 'math' }),
-    ];
-
-    // Act
-    const played = mindGamesPlayedOn(events, day);
-
-    // Assert
-    expect(played.has('fourCorners')).toBe(true);
-    expect(played.has('math')).toBe(false);
-  });
-
-  it('keys a word puzzle on its puzzleDate, matching how the recap counts it', () => {
-    // Arrange
-    const events: HealthEvent[] = [
-      mindEvent(localAt(11, 0, 30), { game: 'wordPuzzle', puzzleDate: '2026-09-10' }),
-    ];
-
-    // Act / Assert
-    expect(mindGamesPlayedOn(events, day).has('wordPuzzle')).toBe(true);
   });
 });

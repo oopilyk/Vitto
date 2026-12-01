@@ -49,11 +49,10 @@ describe('applyTimeDecay', () => {
   });
 
   it('applies the published per-day rates', () => {
-    const pet = { ...createPet('user-1', 'Miso'), nutrition: 100, energy: 100, happiness: 100, mind: 100 };
+    const pet = { ...createPet('user-1', 'Miso'), nutrition: 100, energy: 100, happiness: 100 };
     const decayed = applyTimeDecay(pet, daysAfter(pet, 1));
     expect(decayed.energy).toBe(100 - DECAY_PER_DAY.energy);
     expect(decayed.happiness).toBe(100 - DECAY_PER_DAY.happiness);
-    expect(decayed.mind).toBe(100 - DECAY_PER_DAY.mind);
   });
 
   it('never mutates lastEventAt, so re-decaying from the same stored pet is idempotent-safe', () => {
@@ -83,12 +82,6 @@ describe('applyTimeDecay', () => {
     expect(Number.isInteger(decayed.nutrition)).toBe(true);
     expect(Number.isInteger(decayed.happiness)).toBe(true);
     expect(Number.isInteger(decayed.health)).toBe(true);
-  });
-
-  it('lets a sharp mind fade when nothing is logged', () => {
-    const pet = { ...createPet('user-1', 'Miso'), mind: 40 };
-    expect(applyTimeDecay(pet, daysAfter(pet, 5)).mind).toBe(15);
-    expect(applyTimeDecay(pet, daysAfter(pet, 90)).mind).toBe(0);
   });
 
   it('marks a pet hungry once nutrition drops low enough', () => {
@@ -130,7 +123,7 @@ describe('applyTimeDecay', () => {
     it('starts draining only once a need actually crosses 20', () => {
       // Hunger held (not tracked), so only energy and happiness move.
       // Energy 32 reaches 20 after exactly 1 day; happiness sits high.
-      const notFood = ['training', 'movement', 'mind'] as const;
+      const notFood = ['training', 'movement'] as const;
       const pet = { ...createPet('user-1', 'Miso'), health: 90, energy: 32, happiness: 100 };
       expect(applyTimeDecay(pet, daysAfter(pet, 1), notFood).health).toBe(90);
       // One further day with exactly one need critical costs 4 health.
@@ -146,14 +139,6 @@ describe('applyTimeDecay', () => {
       expect(applyTimeDecay(pet, daysAfter(pet, 1)).nutrition).toBe(0);
       // A further day with hunger empty (and nothing else critical) costs 4.
       expect(applyTimeDecay(pet, daysAfter(pet, 2)).health).toBe(emptied - 4);
-    });
-
-    it('ignores mind entirely, because a dull mind does not kill the dog', () => {
-      const sharp = { ...createPet('user-1', 'Miso'), health: 60, mind: 100, nutrition: 10, energy: 10, happiness: 10 };
-      const dull = { ...sharp, mind: 0 };
-      expect(applyTimeDecay(sharp, daysAfter(sharp, 3)).health).toBe(
-        applyTimeDecay(dull, daysAfter(dull, 3)).health,
-      );
     });
 
     it('never falls below MIN_LIVING_HEALTH, so a bar of 1 still reads as alive', () => {
@@ -196,7 +181,7 @@ describe('applyTimeDecay', () => {
 
     it('never gets hungry when food is not one of the care areas', () => {
       const pet = { ...createPet('user-1', 'Miso'), nutrition: 90 };
-      expect(applyTimeDecay(pet, daysAfter(pet, 3), ['training', 'movement', 'mind']).nutrition).toBe(90);
+      expect(applyTimeDecay(pet, daysAfter(pet, 3), ['training', 'movement']).nutrition).toBe(90);
     });
 
     it('says when the pet will next be hungry, if nothing else is eaten', () => {
@@ -215,10 +200,9 @@ describe('applyTimeDecay', () => {
     });
   });
   it('caps any single settle at MAX_DECAY_DAYS, so a hundred days away lands like fourteen', () => {
-    const pet = { ...createPet('user-1', 'Miso'), health: 100, nutrition: 90, energy: 90, happiness: 90, mind: 90 };
+    const pet = { ...createPet('user-1', 'Miso'), health: 100, nutrition: 90, energy: 90, happiness: 90 };
     const capped = applyTimeDecay(pet, daysAfter(pet, MAX_DECAY_DAYS));
     expect(applyTimeDecay(pet, daysAfter(pet, 100))).toEqual(capped);
-    expect(capped.mind).toBe(90 - MAX_DECAY_DAYS * DECAY_PER_DAY.mind);
   });
 });
 
@@ -264,7 +248,7 @@ describe('Energy and Vitality, split', () => {
   it('lets Energy fall on its own clock, and holds it when food is not tracked', () => {
     const pet = { ...createPet('user-1', 'Miso'), charge: 80 };
     expect(applyTimeDecay(pet, daysAfter(pet, 1)).charge).toBe(80 - DECAY_PER_DAY.charge);
-    expect(applyTimeDecay(pet, daysAfter(pet, 3), ['training', 'movement', 'mind']).charge).toBe(80);
+    expect(applyTimeDecay(pet, daysAfter(pet, 3), ['training', 'movement']).charge).toBe(80);
   });
 
   it('reads a pet from before Energy as comfortable, not sleepy', () => {

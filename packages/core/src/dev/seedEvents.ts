@@ -1,5 +1,4 @@
 import type {
-  BrainTrainingMetadata,
   HealthEvent,
   MealMetadata,
   SleepMetadata,
@@ -152,30 +151,6 @@ export const generateSeedEvents = (
     // Twenty questions rather than a dozen: `correct` is a whole number, so with
     // twelve each answer moves the score 8.3% and a planted effect near the 10%
     // floor gets rounded away before the insight ever sees it.
-    const total = 20;
-    // Sized for margin, not realism: each planted effect has to stay clear of
-    // MIN_RELATIVE_EFFECT even after rounding and noise, or the fixture starts
-    // failing for reasons that have nothing to do with the code under test. The
-    // baseline sits at 0.78 so the two bonuses cannot push accuracy into the
-    // clamp at 0.99, which would quietly compress the effect.
-    const base = 0.78 - (today.shortSleep ? 0.17 : 0) + (today.activeSteps ? 0.18 : 0);
-    const accuracy = Math.max(0.25, Math.min(0.99, base + (today.noise - 0.5) * 0.08));
-    const correct = Math.round(accuracy * total);
-    events.push({
-      id: id(),
-      userId,
-      occurredAt: atHour(day, 19),
-      type: 'BRAIN_TRAINING',
-      source: SEED_SOURCE,
-      metadata: {
-        game: 'math',
-        correct,
-        total,
-        durationSeconds: 90,
-        score: correct * 10,
-      } satisfies BrainTrainingMetadata,
-    });
-
     const proteinRich = today.highProtein;
     events.push({
       id: id(),

@@ -24,7 +24,6 @@ export type BadgeId =
   | 'first_meal'
   | 'first_workout'
   | 'first_walk'
-  | 'first_mind'
   | 'streak_7'
   | 'streak_30'
   | 'care_50'
@@ -70,7 +69,6 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   badge('first_meal', t('First bite'), t('Log a meal')),
   badge('first_walk', t('First steps'), t('Sync a walk')),
   badge('first_workout', t('First rep'), t('Log a workout')),
-  badge('first_mind', t('First thought'), t('Finish a mind-gym session')),
   badge('streak_7', t('One week'), t('Care for your pet {days} days in a row', { days: STREAK_WEEK })),
   badge('level_5', t('Growing'), t('Reach level {level}', { level: LEVEL_MILESTONE_SMALL })),
   badge('care_50', t('Fifty moments'), t('{count} care moments logged', { count: CARE_MILESTONE_SMALL })),
@@ -87,7 +85,7 @@ export const ACHIEVEMENT_BY_ID: Record<AchievementId, Achievement> = Object.from
 
 export interface AchievementInput {
   events: HealthEvent[];
-  pet: (Pick<PetState, 'level' | 'endurance' | 'strength' | 'mind'> & Partial<Pick<PetState, 'earnedBuilds'>>) | null;
+  pet: (Pick<PetState, 'level' | 'endurance' | 'strength'> & Partial<Pick<PetState, 'earnedBuilds'>>) | null;
   /** From `earnedTrophies` — passed in rather than recomputed so a dev override flows through. */
   trophies: readonly TrophyId[];
   today?: Date;
@@ -109,7 +107,6 @@ export const earnedAchievements = ({ events, pet, trophies, today = new Date() }
   if (has('MEAL')) earned.add('first_meal');
   if (has('STEP_ACTIVITY')) earned.add('first_walk');
   if (has('WORKOUT')) earned.add('first_workout');
-  if (has('BRAIN_TRAINING')) earned.add('first_mind');
   if (streaks.longestStreak >= STREAK_WEEK) earned.add('streak_7');
   if (streaks.longestStreak >= STREAK_MONTH) earned.add('streak_30');
   if (events.length >= CARE_MILESTONE_SMALL) earned.add('care_50');

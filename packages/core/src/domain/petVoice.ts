@@ -10,7 +10,7 @@ import { getLocale, isCjk, msg, t } from '../i18n';
  * engine reacts to a logged moment, `AILMENT_MESSAGE` complains about a stat,
  * a plate's food effects have their own one-liners. This layer restyles that
  * line for the pet's personality and its condition, so one sentence can come
- * out four different ways and a foggy pet sounds foggy saying any of them.
+ * out four different ways and a fading pet sounds faint saying any of them.
  *
  * Pure and deterministic on purpose. It runs on every render of the HUD, it has
  * to work offline, and the same line must come out the same way twice — so the
@@ -107,19 +107,8 @@ const weakly = (text: string): string =>
     .join(' ');
 
 /**
- * Foggy: all lower case, an "uh" after the first word, and a full stop becomes
- * a trailing-off. Questions stay questions — it is confused, not mute.
- */
-const foggily = (text: string): string => {
-  const lower = text.toLowerCase();
-  const [head, ...tail] = lower.split(' ');
-  const mumbled = tail.length > 0 ? [head, 'uh…', ...tail].join(' ') : `${head} uh…`;
-  return mumbled.replace(/\.$/, '…');
-};
-
-/**
- * What each temperament says AROUND the fading line when it is dying, and around
- * the mumble when its head has gone. `[before, after]`, either of which may be
+ * What each temperament says AROUND the fading line when it is dying.
+ * `[before, after]`, either of which may be
  * empty.
  *
  * The body transform still runs on the line itself — a dying pet really has lost
@@ -139,16 +128,6 @@ const DYING_VOICE: Partial<Record<PetPersonality, readonly [string, string]>> = 
   savage: [msg('Well.'), msg('Great timing, really.')],
   hype: [msg('Yo.'), msg('We were so close, champ.')],
   menace: [msg('Fuck you, man.'), msg('Do something.')],
-};
-
-/** Same idea, for a head too foggy to hold the thread. Lower case, to match the mumble. */
-const FOGGY_VOICE: Partial<Record<PetPersonality, readonly [string, string]>> = {
-  feisty: ['', msg('…what was i even mad about.')],
-  cute: ['', msg('…huh?')],
-  sweet: ['', msg('…sorry, i lost it.')],
-  savage: ['', msg('…anyway.')],
-  hype: ['', msg('…lost the thread, champ.')],
-  menace: ['', msg('…the hell was i saying.')],
 };
 
 /** Drops the empty halves, so a temperament can supply one side or neither. */
@@ -222,8 +201,8 @@ const translated = (flourish: string): string => {
  * Spanish sentence without its "¡", "?" to "." leaves a stray "¿", the "uh"
  * goes after a first word Chinese does not have, and none of them know "。".
  * So the line itself is left as it was written, apart from what means the same
- * anywhere: a fading or foggy pet trails off where the line ended on a full
- * stop, and a foggy one loses its capitals. The character comes from the
+ * anywhere: a fading pet trails off where the line ended on a full stop. The
+ * character comes from the
  * flourishes around it, each translated whole.
  */
 const translatedVoice = (text: string, { personality, ailments = [], bond }: VoiceContext): string => {
@@ -236,10 +215,6 @@ const translatedVoice = (text: string, { personality, ailments = [], bond }: Voi
   if (ailments.includes('dying')) {
     const [before, after] = voiceFor(DYING_VOICE, personality);
     return join(translated(before), trailingOff, translated(after));
-  }
-  if (ailments.includes('foggy')) {
-    const [before, after] = voiceFor(FOGGY_VOICE, personality);
-    return join(translated(before), trailingOff.toLowerCase(), translated(after));
   }
   if (ailments.length > 0) return bond === 'sulking' || bond === 'wary' ? text : around(COMPLAINTS);
   if (bond === 'sulking') return join(translated(pick(text, SULKING_OPENERS)), text);
@@ -255,15 +230,11 @@ export const petVoice = (line: string, { personality, ailments = [], bond }: Voi
   // Condition shapes the DELIVERY; personality still chooses the words around
   // it. An energetic pet on its last legs is not chipper, but it is still that
   // pet — before this, every temperament said the identical sentence from the
-  // moment its head went foggy (day 2 of neglect) until the end, which is most
+  // moment it turned unwell until the end, which is most
   // of the time anyone spends in a bad state. See neglect.sim.test.ts.
   if (ailments.includes('dying')) {
     const [before, after] = voiceFor(DYING_VOICE, personality);
     return wrap(before, weakly(text), after);
-  }
-  if (ailments.includes('foggy')) {
-    const [before, after] = voiceFor(FOGGY_VOICE, personality);
-    return wrap(before, foggily(text), after);
   }
   // Any other ailment: the line IS the complaint, so it is made the way this
   // pet complains rather than dressed in an everyday flourish. A pet that is

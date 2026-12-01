@@ -137,7 +137,7 @@ export const companionSnapshot = (input: {
   const weekBits = [`${week.workouts} workout${week.workouts === 1 ? '' : 's'}`];
   if (week.averageCalories !== null) weekBits.push(`about ${Math.round(week.averageCalories)} kcal a day on ${week.mealDays} logged days`);
   if (week.averageSteps !== null) weekBits.push(`about ${Math.round(week.averageSteps).toLocaleString('en-US')} steps a day`);
-  weekBits.push(`water goal hit ${week.waterDays} of 7 days`, `${week.mindSessions} mind games`);
+  weekBits.push(`water goal hit ${week.waterDays} of 7 days`);
   if (week.records.length) weekBits.push(`new records on ${week.records.join(', ')}`);
   lines.push(`Last 7 days: ${weekBits.join(', ')}.`);
 

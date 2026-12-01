@@ -15,7 +15,6 @@ export type PetStatKey =
   | 'charge'
   | 'happiness'
   | 'nutrition'
-  | 'mind'
   | 'recovery'
   | 'strength'
   | 'pushingStrength'
@@ -25,9 +24,9 @@ export type PetStatKey =
 
 /**
  * How the stats read to a person: how your pet is doing right now (condition),
- * what it has built up through training (body), and how sharp it feels (mind).
+ * and what it has built up through training (body).
  */
-export type PetStatGroup = 'condition' | 'body' | 'mind';
+export type PetStatGroup = 'condition' | 'body';
 
 export interface PetStatDescriptor {
   key: PetStatKey;
@@ -113,13 +112,7 @@ export const PET_STAT_DESCRIPTORS: PetStatDescriptor[] = [
     key: 'recovery',
     label: t('Recovery'),
     group: 'body',
-    hint: t('Mobility workouts, and mind sessions answered at 80% accuracy or better.'),
-  },
-  {
-    key: 'mind',
-    label: t('Mind'),
-    group: 'mind',
-    hint: t('Brain training — up to 8 for a reading session and 6 for maths, scaled by your accuracy — and 5 for a day that stays under your screen-time budget. Falls {perDay} a day.', { perDay: DECAY_PER_DAY.mind }),
+    hint: t('Mobility workouts, and days that stay light on screen time.'),
   },
 ];
 
@@ -138,7 +131,6 @@ const emptyCareCounts = (): Record<CareEventType, number> => ({
   STEP_ACTIVITY: 0,
   WORKOUT: 0,
   MEAL: 0,
-  BRAIN_TRAINING: 0,
   SLEEP: 0,
   SCREEN_TIME: 0,
   HYDRATION: 0,

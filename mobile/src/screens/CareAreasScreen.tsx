@@ -34,11 +34,6 @@ const AREA_COPY = (petName: string): Record<CareArea, { title: string; on: strin
     on: t('Walking gives {pet} vitality.', { pet: petName }),
     off: t('Steps are optional.'),
   },
-  mind: {
-    title: t('Mind games'),
-    on: t('Games keep {pet} sharp. Skip them and {pet} gets foggy.', { pet: petName }),
-    off: t('{pet} never gets foggy. Games are optional.', { pet: petName }),
-  },
 });
 
 /**

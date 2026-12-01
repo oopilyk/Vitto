@@ -25,7 +25,6 @@ export interface WeeklyRecap {
   averageSteps: number | null;
   stepGoalDays: number;
   waterDays: number;
-  mindSessions: number;
   xp: number;
   /** Trend weight now less a week ago, in kg; null without weigh-ins on both sides. */
   weightChangeKg: number | null;
@@ -99,7 +98,6 @@ export const weeklyRecap = (
     averageSteps: stepped.length ? Math.round(stepped.reduce((sum, day) => sum + day.steps, 0) / stepped.length) : null,
     stepGoalDays: stepWeek.filter((day) => day.steps >= stepGoal).length,
     waterDays,
-    mindSessions: week.filter((event) => event.type === 'BRAIN_TRAINING').length,
     xp: xpOf(week),
     weightChangeKg: now && then && now.id !== then.id ? Math.round((now.trendKg - then.trendKg) * 10) / 10 : null,
     previous: { workouts: lastWeek.filter((event) => event.type === 'WORKOUT').length, xp: xpOf(lastWeek) },

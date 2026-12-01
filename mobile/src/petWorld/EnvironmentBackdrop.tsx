@@ -9,7 +9,7 @@ import { usePanelInset } from './RoomActionSlot';
  * Every environment is drawn 3:4; a phone screen is closer to 9:19.5. Filling
  * that with `resizeMode="cover"` scales to the taller axis and throws away ~38%
  * of the image's width — nearly a fifth off each side, which is most of a room's
- * furniture and both edges of the outdoors art.
+ * furniture.
  *
  * So the art is fitted to the stage's width instead (see `WIDTH_SCALE`) and
  * anchored to the BOTTOM: the scene is visible essentially edge to edge, and the
@@ -17,9 +17,6 @@ import { usePanelInset } from './RoomActionSlot';
  * own `backgroundColor` paints — each environment sets that to its art's top-edge
  * tone, so the band reads as the sky or wall continuing rather than as a gap.
  * The HUD sits over that band, so the space is not wasted.
- *
- * `fill` opts out of that trade for a scene whose art survives the crop (see the
- * prop), covering the stage edge to edge with no band at all.
  *
  * `lift` moves the art up (or, when negative, down) when its floor line does not
  * fall where the pet's feet do; a positive lift paints the strip it uncovers
@@ -145,23 +142,15 @@ export const backdropAspectRatio = (source: ImageSourcePropType): number => {
 
 /**
  * Art box for a container of this size, anchored to the bottom of the stage.
- *
- * Without `fill` the width alone decides, and how far short of the top the art
- * falls is whatever the art's own ratio gives. With it, the box also grows to at
- * least cover `containerHeight`, so the taller of the two constraints wins and
- * the stage is painted corner to corner. Covering by height on a 9:19.5 screen
- * costs roughly 19% off each side, which is why it is opt-in per scene rather
- * than the default.
+ * The width alone decides, and how far short of the top the art falls is
+ * whatever the art's own ratio gives.
  */
 export const backdropSize = (
   containerWidth: number,
   aspectRatio: number,
-  options?: { containerHeight?: number; fill?: boolean; lift?: number; maxScale?: number },
+  options?: { containerHeight?: number; lift?: number; maxScale?: number },
 ) => {
-  const fitted = containerWidth * widthScaleFor(containerWidth, options?.containerHeight, aspectRatio, options?.maxScale);
-  // Width the art would need for its height to reach the container's.
-  const covering = options?.fill ? (options.containerHeight ?? 0) * aspectRatio : 0;
-  const width = Math.max(fitted, covering);
+  const width = containerWidth * widthScaleFor(containerWidth, options?.containerHeight, aspectRatio, options?.maxScale);
   const height = width / aspectRatio;
   const lift = Number.isFinite(options?.lift)
     ? Math.min(Math.max(options?.lift ?? 0, -MAX_LIFT), MAX_LIFT)
@@ -227,9 +216,8 @@ export interface StageMetrics {
 }
 
 /**
- * Pet sizing for a stage of this size. Uses the un-filled 3:4 box every scene
- * shares, so the pet is the same size in every room — the outdoors scene's
- * `fill` widens its own art, but the pet does not grow to match.
+ * Pet sizing for a stage of this size. Uses the 3:4 box every scene shares,
+ * so the pet is the same size in every room.
  */
 export const stageMetrics = (containerWidth: number, containerHeight: number): StageMetrics => {
   const { width: artWidth, height: artHeight } = backdropSize(containerWidth, FALLBACK_ASPECT, {
@@ -242,7 +230,6 @@ export const stageMetrics = (containerWidth: number, containerHeight: number): S
 
 export function EnvironmentBackdrop({
   source,
-  fill,
   lift,
   floorColor,
   maxScale,
@@ -264,16 +251,6 @@ export function EnvironmentBackdrop({
    * different on every device.
    */
   children?: ReactNode;
-  /**
-   * Cover the whole stage instead of fitting the width, leaving no colour band
-   * above the art.
-   *
-   * Only for scenes composed around their centre — the outdoors art puts the
-   * path, the houses and the pet's ground down the middle, so the ~19% lost off
-   * each side is hedge and tree canopy. The interiors do not survive it: their
-   * furniture lives against the side walls, which is exactly what the crop eats.
-   */
-  fill?: boolean;
   /**
    * Shift the art by this fraction of its own height to put the floor line where
    * the pet's feet actually land — positive raises it, negative lowers it.
@@ -314,7 +291,6 @@ export function EnvironmentBackdrop({
     ? windowBackdropSize(container.width, container.height, backdropAspectRatio(source), windowFocus)
     : backdropSize(container.width, backdropAspectRatio(source), {
         containerHeight: container.height,
-        fill,
         lift,
         maxScale,
       });

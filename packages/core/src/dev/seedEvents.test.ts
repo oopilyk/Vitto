@@ -10,23 +10,16 @@ describe('generateSeedEvents', () => {
     // account silent for weeks, so there is no way to see the copy or confirm the
     // maths end to end.
     const insights = calculateInsights(generateSeedEvents('user-1', { now: NOW }), NOW);
-    expect(insights.map((insight) => insight.kind).sort()).toEqual([
-      'protein-volume',
-      'sleep-mind',
-      'steps-mind',
-    ]);
+    expect(insights.map((insight) => insight.kind).sort()).toEqual(['protein-volume']);
   });
 
   it('reports the planted directions, not the opposite ones', () => {
     const insights = calculateInsights(generateSeedEvents('user-1', { now: NOW }), NOW);
     const byKind = Object.fromEntries(insights.map((insight) => [insight.kind, insight]));
     // `direction` always describes the UNDER-threshold group relative to the
-    // over-threshold one, so every planted effect reads as 'lower': short nights
-    // score worse, quiet days score worse, and lighter-protein days are followed
-    // by smaller sessions. A 'higher' here would mean the seed — or the
-    // comparison — had the relationship backwards.
-    expect(byKind['sleep-mind'].direction).toBe('lower');
-    expect(byKind['steps-mind'].direction).toBe('lower');
+    // over-threshold one, so the planted effect reads as 'lower': lighter-protein
+    // days are followed by smaller sessions. A 'higher' here would mean the seed
+    // — or the comparison — had the relationship backwards.
     expect(byKind['protein-volume'].direction).toBe('lower');
   });
 

@@ -42,7 +42,7 @@ import { t } from '../i18n';
  * calmest or saddest sitting frames it does own -- the same compromise the two
  * dogs already make.
  *
- * None was drawn with evolved art, so each one's lifter and scholar are derived
+ * None was drawn with evolved art, so each one's lifter is derived
  * from its base sheet by `mobile/scripts/buildEvolutionSprites.mjs`, the same way
  * the dogs' and the otter's are. None has a runner: that build stays on the base
  * sheet, which is the documented fallback in `sheetForPet`, not an oversight.
@@ -171,14 +171,12 @@ export interface PetVideos {
 // Derived forms
 //
 // The runner sheets were drawn by hand and carry hand-read frame maps of their
-// own. The lifter and scholar sheets are not drawn: `scripts/buildEvolutionSprites.mjs`
+// own. The lifter sheets are not drawn: `scripts/buildEvolutionSprites.mjs`
 // derives them from the base art, cell by cell, so they share the base grid and
 // the base frame map exactly, and re-running that script regenerates all eight.
 //
 //   lifter   strength build — red headband, chest broadened, palette a touch
 //            warmer; the floor line is kept so the pet does not grow taller.
-//   scholar  mind build — navy mortarboard with a gold tassel, palette cooled
-//            a little toward blue.
 //
 // Lying, curled and collapsed frames deliberately get no accessory — the script
 // only hangs one on a cell it can find an upright head in, so a fainted lifter
@@ -208,7 +206,6 @@ const NAMES: Record<string, string> = {
   Dino: t('Dino'),
   Runner: t('Runner'),
   Lifter: t('Lifter'),
-  Scholar: t('Scholar'),
 };
 
 /**
@@ -287,7 +284,7 @@ type GifFormFiles = Record<'idle' | 'celebrating' | 'run' | 'dizzy' | 'sad' | 'd
 
 const GIF_FORM_CELLS = {
   // The dogs' runners are cut on their own (buildVideoSheet.mjs); these are
-  // their lifter (shiba) and scholar forms, boxed to stand as the runner does.
+  // their lifter (shiba) forms, boxed to stand as the runner does.
   shiba: { x: -13, y: -23, size: 796 },
   bichon: { x: 67, y: 59, size: 639 },
   tabbyCat: { x: -14, y: -4, size: 795 },
@@ -385,7 +382,15 @@ const BICHON_RUNNER: PetSheet = {
 };
 
 const BICHON_ANIMATIONS: PetSheet['animations'] = {
-  idle: [[0, 0], [0, 1], [0, 2], [0, 3], [1, 0], [1, 1], [1,1], [1,1], [1,1], [1,1]],
+  // One quick blink, a single closed frame ([0, 0]), then eyes open for about
+  // three seconds. The half-closed frame beside it ([0, 1]) made the blink a
+  // third of a second long and read as sleepy. Starts on [0, 0]: the Dynamic
+  // Island's picture is cut from the first idle frame (petIsland.test).
+  idle: [
+    [0, 0],
+    [0, 2], [0, 3], [1, 0], [1, 1], [1, 1], [1, 1], [1, 1], [1, 1],
+    [0, 2], [0, 3], [1, 0], [1, 1], [1, 1], [1, 1], [1, 1], [1, 1],
+  ],
   cheer: [[2, 0], [2, 1], [2, 2], [2, 3], [3, 0], [3, 1], [3, 2]],
   move: [[4, 0], [4, 1], [4, 2], [4, 3], [5, 0], [5, 1]],
   // The one frame on this sheet that reads as peaceful out of context: lying
@@ -455,19 +460,10 @@ const BICHON_LIFTER: PetSheet = {
   ...sheetFrom(BICHON_LAYOUT, 'Bichon · Lifter', require('../../assets/pet/bichonLifter.png')),
   videos: BICHON_LIFTER_VIDEOS,
 };
-const BICHON_SCHOLAR = gifFormSheet('bichon', 'Bichon · Scholar', require('../../assets/pet/bichonScholar.png'), {
-  idle: { ...clipFiles('bichonScholar/idle') },
-  celebrating: { ...clipFiles('bichonScholar/celebrating') },
-  run: { ...clipFiles('bichonScholar/run') },
-  dizzy: { ...clipFiles('bichonScholar/dizzy') },
-  sad: { ...clipFiles('bichonScholar/sad') },
-  dying: { ...clipFiles('bichonScholar/dying') },
-  lie: { ...clipFiles('bichonScholar/lie') },
-}, BICHON_ART_SCALE);
 
 const BICHON: PetSheet = {
   ...sheetFrom(BICHON_LAYOUT, 'Bichon', require('../../assets/pet/bichon.png')),
-  evolutions: { runner: BICHON_RUNNER, lifter: BICHON_LIFTER, scholar: BICHON_SCHOLAR },
+  evolutions: { runner: BICHON_RUNNER, lifter: BICHON_LIFTER },
 };
 
 // ---------------------------------------------------------------------------
@@ -530,19 +526,9 @@ const SHIBA_LIFTER = gifFormSheet('shiba', 'Shiba · Lifter', require('../../ass
   lie: { ...clipFiles('shibaLifter/lie') },
 });
 
-const SHIBA_SCHOLAR = gifFormSheet('shiba', 'Shiba · Scholar', require('../../assets/pet/shibaScholar.png'), {
-  idle: { ...clipFiles('shibaScholar/idle') },
-  celebrating: { ...clipFiles('shibaScholar/celebrating') },
-  run: { ...clipFiles('shibaScholar/run') },
-  dizzy: { ...clipFiles('shibaScholar/dizzy') },
-  sad: { ...clipFiles('shibaScholar/sad') },
-  dying: { ...clipFiles('shibaScholar/dying') },
-  lie: { ...clipFiles('shibaScholar/lie') },
-});
-
 const SHIBA: PetSheet = {
   ...sheetFrom(SHIBA_LAYOUT, 'Shiba', require('../../assets/pet/shiba.png')),
-  evolutions: { runner: SHIBA_RUNNER, lifter: SHIBA_LIFTER, scholar: SHIBA_SCHOLAR },
+  evolutions: { runner: SHIBA_RUNNER, lifter: SHIBA_LIFTER },
 };
 
 /**
@@ -576,16 +562,6 @@ const TABBY_CAT_RUNNER = gifFormSheet('tabbyCat', 'Tabby Cat · Runner', require
   lie: { ...clipFiles('tabbyCatRunner/lie') },
 }, undefined, true);
 
-const TABBY_CAT_SCHOLAR = gifFormSheet('tabbyCat', 'Tabby Cat · Scholar', require('../../assets/pet/tabbyCatScholar.png'), {
-  idle: { ...clipFiles('tabbyCatScholar/idle') },
-  celebrating: { ...clipFiles('tabbyCatScholar/celebrating') },
-  run: { ...clipFiles('tabbyCatScholar/run') },
-  dizzy: { ...clipFiles('tabbyCatScholar/dizzy') },
-  sad: { ...clipFiles('tabbyCatScholar/sad') },
-  dying: { ...clipFiles('tabbyCatScholar/dying') },
-  lie: { ...clipFiles('tabbyCatScholar/lie') },
-}, undefined, true);
-
 const DINO_LIFTER = gifFormSheet('dino', 'Dino · Lifter', require('../../assets/pet/dinoLifter.png'), {
   idle: { ...clipFiles('dinoLifter/idle') },
   celebrating: { ...clipFiles('dinoLifter/celebrating') },
@@ -604,16 +580,6 @@ const DINO_RUNNER = gifFormSheet('dino', 'Dino · Runner', require('../../assets
   sad: { ...clipFiles('dinoRunner/sad') },
   dying: { ...clipFiles('dinoRunner/dying') },
   lie: { ...clipFiles('dinoRunner/lie') },
-});
-
-const DINO_SCHOLAR = gifFormSheet('dino', 'Dino · Scholar', require('../../assets/pet/dinoScholar.png'), {
-  idle: { ...clipFiles('dinoScholar/idle') },
-  celebrating: { ...clipFiles('dinoScholar/celebrating') },
-  run: { ...clipFiles('dinoScholar/run') },
-  dizzy: { ...clipFiles('dinoScholar/dizzy') },
-  sad: { ...clipFiles('dinoScholar/sad') },
-  dying: { ...clipFiles('dinoScholar/dying') },
-  lie: { ...clipFiles('dinoScholar/lie') },
 });
 
 const FOX_LIFTER = gifFormSheet('fox', 'Fox · Lifter', require('../../assets/pet/foxLifter.png'), {
@@ -636,16 +602,6 @@ const FOX_RUNNER = gifFormSheet('fox', 'Fox · Runner', require('../../assets/pe
   lie: { ...clipFiles('foxRunner/lie') },
 });
 
-const FOX_SCHOLAR = gifFormSheet('fox', 'Fox · Scholar', require('../../assets/pet/foxScholar.png'), {
-  idle: { ...clipFiles('foxScholar/idle') },
-  celebrating: { ...clipFiles('foxScholar/celebrating') },
-  run: { ...clipFiles('foxScholar/run') },
-  dizzy: { ...clipFiles('foxScholar/dizzy') },
-  sad: { ...clipFiles('foxScholar/sad') },
-  dying: { ...clipFiles('foxScholar/dying') },
-  lie: { ...clipFiles('foxScholar/lie') },
-});
-
 const KOALA_LIFTER = gifFormSheet('koala', 'Koala · Lifter', require('../../assets/pet/koalaLifter.png'), {
   idle: { ...clipFiles('koalaLifter/idle-flex') },
   celebrating: { ...clipFiles('koalaLifter/celebrating') },
@@ -666,16 +622,6 @@ const KOALA_RUNNER = gifFormSheet('koala', 'Koala · Runner', require('../../ass
   lie: { ...clipFiles('koalaRunner/lie') },
 }, undefined, true);
 
-const KOALA_SCHOLAR = gifFormSheet('koala', 'Koala · Scholar', require('../../assets/pet/koalaScholar.png'), {
-  idle: { ...clipFiles('koalaScholar/idle') },
-  celebrating: { ...clipFiles('koalaScholar/celebrating') },
-  run: { ...clipFiles('koalaScholar/run') },
-  dizzy: { ...clipFiles('koalaScholar/dizzy') },
-  sad: { ...clipFiles('koalaScholar/sad') },
-  dying: { ...clipFiles('koalaScholar/dying') },
-  lie: { ...clipFiles('koalaScholar/lie') },
-}, undefined, true);
-
 const OTTER_LIFTER = gifFormSheet('otter', 'Otter · Lifter', require('../../assets/pet/otterLifter.png'), {
   idle: { ...clipFiles('otterLifter/idle') },
   celebrating: { ...clipFiles('otterLifter/celebrating') },
@@ -694,16 +640,6 @@ const OTTER_RUNNER = gifFormSheet('otter', 'Otter · Runner', require('../../ass
   sad: { ...clipFiles('otterRunner/sad') },
   dying: { ...clipFiles('otterRunner/dying') },
   lie: { ...clipFiles('otterRunner/lie') },
-}, OTTER_ART_SCALE);
-
-const OTTER_SCHOLAR = gifFormSheet('otter', 'Otter · Scholar', require('../../assets/pet/otterScholar.png'), {
-  idle: { ...clipFiles('otterScholar/idle') },
-  celebrating: { ...clipFiles('otterScholar/celebrating') },
-  run: { ...clipFiles('otterScholar/run') },
-  dizzy: { ...clipFiles('otterScholar/dizzy') },
-  sad: { ...clipFiles('otterScholar/sad') },
-  dying: { ...clipFiles('otterScholar/dying') },
-  lie: { ...clipFiles('otterScholar/lie') },
 }, OTTER_ART_SCALE);
 
 // ---------------------------------------------------------------------------
@@ -739,7 +675,7 @@ const OTTER: PetSheet = {
   name: 'otter',
   ...labelled('Otter'),
   source: require('../../assets/pet/otter.png'),
-  evolutions: { runner: OTTER_RUNNER, lifter: OTTER_LIFTER, scholar: OTTER_SCHOLAR },
+  evolutions: { runner: OTTER_RUNNER, lifter: OTTER_LIFTER },
   rows: 16,
   artScale: OTTER_ART_SCALE,
   animations: gifFormBands({ unwell: 6 }),
@@ -801,7 +737,7 @@ const TABBY_CAT_LAYOUT: SheetLayout = {
 
 const TABBY_CAT: PetSheet = {
   ...sheetFrom(TABBY_CAT_LAYOUT, 'Tabby Cat', require('../../assets/pet/tabbyCat.png')),
-  evolutions: { runner: TABBY_CAT_RUNNER, lifter: TABBY_CAT_LIFTER, scholar: TABBY_CAT_SCHOLAR },
+  evolutions: { runner: TABBY_CAT_RUNNER, lifter: TABBY_CAT_LIFTER },
 };
 
 /**
@@ -851,18 +787,12 @@ const BUNNY_CLIP_FILES: Record<string, ClipFiles> = {
   'bunnyRunner/dizzy': { ...clipFiles('bunnyRunner/dizzy') },
   'bunnyRunner/tired': { ...clipFiles('bunnyRunner/tired') },
   'bunnyRunner/lie-down': { ...clipFiles('bunnyRunner/lie-down') },
-  'bunnyScholar/idle': { ...clipFiles('bunnyScholar/idle') },
-  'bunnyScholar/cheer': { ...clipFiles('bunnyScholar/cheer') },
-  'bunnyScholar/walk': { ...clipFiles('bunnyScholar/walk') },
-  'bunnyScholar/dizzy': { ...clipFiles('bunnyScholar/dizzy') },
-  'bunnyScholar/cry': { ...clipFiles('bunnyScholar/cry') },
-  'bunnyScholar/collapse': { ...clipFiles('bunnyScholar/collapse') },
 };
 
 /** The box buildVideoSheet.mjs cuts every bunny form from, so a clip and its sheet frame line up. */
 const BUNNY_FORM_CELL = { x: 52, y: 58, size: 672 };
 
-/** The same seven bands in the same rows for all three forms (the scholar's walk takes an extra row). */
+/** The same seven bands in the same rows for every form. */
 const bunnyFormBands = (moveCells: [number, number][], after: number): PetSheet['animations'] => {
   const band = (row: number, count: number): [number, number][] =>
     Array.from({ length: count }, (_, i) => [row + Math.floor(i / 4), i % 4] as [number, number]);
@@ -934,32 +864,9 @@ const BUNNY_RUNNER: PetSheet = {
   },
 };
 
-/** Bunny · Scholar, 4x17: carries a red book with a gold star. Its walk takes an extra row. */
-const BUNNY_SCHOLAR: PetSheet = {
-  name: 'bunny',
-  ...labelled('Bunny · Scholar'),
-  source: require('../../assets/pet/bunnyScholar.png'),
-  rows: 17,
-  animations: bunnyFormBands([[6, 0], [6, 1], [6, 2], [6, 3], [7, 0], [7, 1], [7, 2], [7, 3], [8, 0], [8, 1]], 9),
-  frameMs: { idle: 333, cheer: 167, move: 167, rest: 333, unwell: 500, sad: 500, faint: 250 },
-  videos: {
-    frameSize: 768,
-    cell: BUNNY_FORM_CELL,
-    clips: {
-      idle: { ...bunnyClip('bunnyScholar', 'idle'), loop: true },
-      cheer: { ...bunnyClip('bunnyScholar', 'cheer'), loop: true },
-      move: { ...bunnyClip('bunnyScholar', 'walk'), loop: true },
-      unwell: { ...bunnyClip('bunnyScholar', 'dizzy'), loop: true },
-      sad: { ...bunnyClip('bunnyScholar', 'cry'), loop: false },
-      faint: { ...bunnyClip('bunnyScholar', 'collapse'), loop: false },
-      // No sleeping clip: `rest` lies flat on the sheet's after-the-fall frames.
-    },
-  },
-};
-
 const BUNNY: PetSheet = {
   ...sheetFrom(BUNNY_LAYOUT, 'Bunny', require('../../assets/pet/bunny.png')),
-  evolutions: { runner: BUNNY_RUNNER, lifter: BUNNY_LIFTER, scholar: BUNNY_SCHOLAR },
+  evolutions: { runner: BUNNY_RUNNER, lifter: BUNNY_LIFTER },
 };
 
 /**
@@ -986,7 +893,7 @@ const FOX_LAYOUT: SheetLayout = {
 
 const FOX: PetSheet = {
   ...sheetFrom(FOX_LAYOUT, 'Fox', require('../../assets/pet/fox.png')),
-  evolutions: { runner: FOX_RUNNER, lifter: FOX_LIFTER, scholar: FOX_SCHOLAR },
+  evolutions: { runner: FOX_RUNNER, lifter: FOX_LIFTER },
 };
 
 /**
@@ -1022,7 +929,7 @@ const KOALA_LAYOUT: SheetLayout = {
 
 const KOALA: PetSheet = {
   ...sheetFrom(KOALA_LAYOUT, 'Koala', require('../../assets/pet/koala.png')),
-  evolutions: { runner: KOALA_RUNNER, lifter: KOALA_LIFTER, scholar: KOALA_SCHOLAR },
+  evolutions: { runner: KOALA_RUNNER, lifter: KOALA_LIFTER },
 };
 
 /**
@@ -1193,68 +1100,9 @@ const BEAR_RUNNER: PetSheet = {
   videos: BEAR_RUNNER_VIDEOS,
 };
 
-/**
- * Bear · Scholar, 4x16: the bear with a first-place rosette and a rolled-up
- * diploma. Animated as GIFs, cut into this sheet by `node scripts/buildVideoSheet.mjs
- * bearScholar` (which prints this frame map), framed in the runner's box so the
- * three bear forms stand the same size.
- *
- *   rows 0-2   standing, blinking (12)      rows 10-11  dizzy, ring of stars (8)
- *   rows 3-5   diploma held up (12)         rows 12-13  slumps and cries (8)
- *   rows 6-7   walk cycle (8)               rows 14-15  drops its scroll and
- *   rows 8-9   dozing on its feet (8)                   falls flat, X eyes (8)
- */
-const BEAR_SCHOLAR_CLIPS = {
-  idle: { ...clipFiles('bearScholar/idle') },
-  cheer: { ...clipFiles('bearScholar/cheer') },
-  walk: { ...clipFiles('bearScholar/walk') },
-  dizzy: { ...clipFiles('bearScholar/dizzy') },
-  cry: { ...clipFiles('bearScholar/cry') },
-  collapse: { ...clipFiles('bearScholar/collapse') },
-};
-
-const BEAR_SCHOLAR_VIDEOS: PetVideos = {
-  frameSize: 768,
-  // The runner's box, which scripts/buildVideoSheet.mjs also cuts this sheet from.
-  cell: { x: 8, y: -24, size: 754 },
-  clips: {
-    idle: { ...BEAR_SCHOLAR_CLIPS.idle, loop: true },
-    cheer: { ...BEAR_SCHOLAR_CLIPS.cheer, loop: true },
-    move: { ...BEAR_SCHOLAR_CLIPS.walk, loop: true },
-    unwell: { ...BEAR_SCHOLAR_CLIPS.dizzy, loop: true },
-    // Settle into a pose and stay there, rather than starting over on a loop.
-    sad: { ...BEAR_SCHOLAR_CLIPS.cry, loop: false },
-    faint: { ...BEAR_SCHOLAR_CLIPS.collapse, loop: false },
-    // No sleeping clip: `rest` dozes on the sheet's eyes-closed frames.
-  },
-};
-
-const BEAR_SCHOLAR: PetSheet = {
-  name: 'bear',
-  ...labelled('Bear · Scholar'),
-  source: require('../../assets/pet/bearScholar.png'),
-  rows: 16,
-  animations: {
-    idle: [[0, 0], [0, 1], [0, 2], [0, 3], [1, 0], [1, 1], [1, 2], [1, 3], [2, 0], [2, 1], [2, 2], [2, 3]],
-    cheer: [[3, 0], [3, 1], [3, 2], [3, 3], [4, 0], [4, 1], [4, 2], [4, 3], [5, 0], [5, 1], [5, 2], [5, 3]],
-    // Eight frames across one 16-frame cycle of the walk, so it loops.
-    move: [[6, 0], [6, 1], [6, 2], [6, 3], [7, 0], [7, 1], [7, 2], [7, 3]],
-    // Dozing on its feet, eyes closed -- also what `exhausted` plays.
-    rest: [[8, 0], [8, 1], [8, 2], [8, 3], [9, 0], [9, 1], [9, 2], [9, 3]],
-    unwell: [[10, 0], [10, 1], [10, 2], [10, 3], [11, 0], [11, 1], [11, 2], [11, 3]],
-    sad: [[12, 0], [12, 1], [12, 2], [12, 3], [13, 0], [13, 1], [13, 2], [13, 3]],
-    // Ends flat out, the frame HOLDS_LAST_FRAME parks on.
-    faint: [[14, 0], [14, 1], [14, 2], [14, 3], [15, 0], [15, 1], [15, 2], [15, 3]],
-  },
-  // Its dizzy band draws its own stars, like the clip.
-  // Paced to the 6fps GIFs each band was sampled from.
-  frameMs: { idle: 400, cheer: 170, move: 333, rest: 400, unwell: 500, sad: 500, faint: 250 },
-  videos: BEAR_SCHOLAR_VIDEOS,
-};
-
 const BEAR: PetSheet = {
   ...sheetFrom(BEAR_LAYOUT, 'Bear', require('../../assets/pet/bear.png')),
-  evolutions: { runner: BEAR_RUNNER, lifter: BEAR_LIFTER, scholar: BEAR_SCHOLAR },
+  evolutions: { runner: BEAR_RUNNER, lifter: BEAR_LIFTER },
 };
 
 /**
@@ -1338,33 +1186,9 @@ const AXOLOTL_RUNNER: PetSheet = {
   },
 };
 
-/** Axolotl · Scholar: carries a red book with a gold star; walks rather than runs. */
-const AXOLOTL_SCHOLAR: PetSheet = {
-  name: 'axolotl',
-  ...labelled('Axolotl · Scholar'),
-  source: require('../../assets/pet/axolotlScholar.png'),
-  rows: 16,
-  animations: gifFormBands({ unwell: 8 }),
-  frameMs: AXOLOTL_FORM_TIMING,
-  idleRestMs: CALM_IDLE_REST_MS,
-  videos: {
-    frameSize: 768,
-    cell: AXOLOTL_FORM_CELL,
-    clips: {
-      idle: { ...clipFiles('axolotlScholar/idle'), loop: true },
-      cheer: { ...clipFiles('axolotlScholar/cheer'), loop: true },
-      move: { ...clipFiles('axolotlScholar/walk'), loop: true },
-      unwell: { ...clipFiles('axolotlScholar/dizzy'), loop: true },
-      rest: { ...clipFiles('axolotlScholar/lie'), loop: true },
-      sad: { ...clipFiles('axolotlScholar/cry'), loop: false },
-      faint: { ...clipFiles('axolotlScholar/collapse'), loop: false },
-    },
-  },
-};
-
 const AXOLOTL: PetSheet = {
   ...sheetFrom(AXOLOTL_LAYOUT, 'Axolotl', require('../../assets/pet/axolotl.png')),
-  evolutions: { runner: AXOLOTL_RUNNER, lifter: AXOLOTL_LIFTER, scholar: AXOLOTL_SCHOLAR },
+  evolutions: { runner: AXOLOTL_RUNNER, lifter: AXOLOTL_LIFTER },
 };
 
 /**
@@ -1393,7 +1217,7 @@ const DINO_LAYOUT: SheetLayout = {
 
 const DINO: PetSheet = {
   ...sheetFrom(DINO_LAYOUT, 'Dino', require('../../assets/pet/dino.png')),
-  evolutions: { runner: DINO_RUNNER, lifter: DINO_LIFTER, scholar: DINO_SCHOLAR },
+  evolutions: { runner: DINO_RUNNER, lifter: DINO_LIFTER },
 };
 
 /** Adoptable companions, in the order the breed picker offers them. */
@@ -1474,14 +1298,14 @@ export const portraitFrame = (sheet: PetSheet): Frame => PORTRAIT[sheet.name] ??
 /**
  * The sheet a pet is drawn from, evolutions included.
  *
- * `level`, `endurance`, `strength` and `mind` are optional so the still previews
+ * `level`, `endurance` and `strength` are optional so the still previews
  * in the breed picker can ask for a breed's base look without inventing a pet: a
  * partial pet has no level, reads as `baby`, and so never resolves to an evolved
  * form.
  */
 export const sheetForPet = (
   pet: Pick<PetState, 'id' | 'breed'> &
-    Partial<Pick<PetState, 'level' | 'endurance' | 'strength' | 'mindSessions' | 'evolvedBuild' | 'earnedBuilds' | 'chosenBuild' | 'showBase'>>,
+    Partial<Pick<PetState, 'level' | 'endurance' | 'strength' | 'evolvedBuild' | 'earnedBuilds' | 'chosenBuild' | 'showBase'>>,
 ): PetSheet => {
   const base = baseSheetForPet(pet);
   // Gated on level as well as build: a level-2 pet that has been walked a lot has
@@ -1490,7 +1314,6 @@ export const sheetForPet = (
   const build = getPetBuild({
     endurance: pet.endurance ?? 0,
     strength: pet.strength ?? 0,
-    mindSessions: pet.mindSessions ?? 0,
     evolvedBuild: pet.evolvedBuild,
     earnedBuilds: pet.earnedBuilds,
     chosenBuild: pet.chosenBuild,

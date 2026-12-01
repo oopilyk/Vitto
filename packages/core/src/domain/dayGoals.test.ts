@@ -87,7 +87,7 @@ describe('dayGoals', () => {
   });
 
   it('leaves out an area the person does not track', () => {
-    expect(goalsFor([], ['mind', 'movement']).map((goal) => goal.id)).toEqual(['steps']);
+    expect(goalsFor([], ['movement']).map((goal) => goal.id)).toEqual(['steps']);
   });
 });
 

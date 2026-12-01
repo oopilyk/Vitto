@@ -78,14 +78,14 @@ const CREDITS = [
 // react-native-web's Alert does nothing, so the browser's own alert there.
 const showCredits = () => (Platform.OS === 'web' ? window.alert(`${t('Credits')}\n\n${CREDITS}`) : Alert.alert(t('Credits'), CREDITS));
 
-const CARE_AREA_LABEL: Record<CareArea, string> = { nutrition: t('Food'), training: t('Workouts'), movement: t('Steps'), mind: t('Mind games') };
+const CARE_AREA_LABEL: Record<CareArea, string> = { nutrition: t('Food'), training: t('Workouts'), movement: t('Steps') };
 
 /** Each language's own name for itself, as iOS lists them: never translated. */
 
 /** "Everything", or the areas that are on: "Workouts, Steps". */
 const careAreasSummary = (areas: readonly CareArea[] | undefined) => {
   const on = CARE_AREAS.filter((area) => tracksArea(areas, area));
-  return on.length === CARE_AREAS.length ? t('Food, workouts, steps and mind games') : on.map((area) => CARE_AREA_LABEL[area]).join(tx('between the items of a list', ', '));
+  return on.length === CARE_AREAS.length ? t('Food, workouts and steps') : on.map((area) => CARE_AREA_LABEL[area]).join(tx('between the items of a list', ', '));
 };
 
 const GOAL_LABEL: Record<BodyProfile['goal'], string> = {

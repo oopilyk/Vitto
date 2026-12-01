@@ -15,7 +15,7 @@ import { t } from '../i18n';
  *
  * The dashboard already shows an ailment as a sprite pose, a particle overlay and
  * one line of headline copy, but only ever the WORST one — a pet that is starving
- * and foggy and lonely looks exactly like a pet that is only starving. This is the
+ * and exhausted and lonely looks exactly like a pet that is only starving. This is the
  * full list, so "what is actually wrong" is answerable without opening the stat
  * sheet and comparing numbers against thresholds in your head.
  *
@@ -42,7 +42,6 @@ const STAT_NAME: Partial<Record<keyof PetState, string>> = {
   nutrition: t('Hunger'),
   energy: t('Vitality'),
   happiness: t('Happiness'),
-  mind: t('Mind'),
 };
 
 const AILMENT_LABEL: Record<PetAilment, { label: string; stat: keyof PetState }> = {
@@ -50,7 +49,6 @@ const AILMENT_LABEL: Record<PetAilment, { label: string; stat: keyof PetState }>
   starving: { label: t('Starving'), stat: 'nutrition' },
   exhausted: { label: t('Exhausted'), stat: 'energy' },
   sad: { label: t('Lonely'), stat: 'happiness' },
-  foggy: { label: t('Foggy'), stat: 'mind' },
 };
 
 const RECOVERY_HINT: Record<PetAilment, string> = {
@@ -58,7 +56,6 @@ const RECOVERY_HINT: Record<PetAilment, string> = {
   starving: t('Log a meal.'),
   exhausted: t('Log a walk or a workout.'),
   sad: t('Play, or spend time together.'),
-  foggy: t('Try the Mind Gym.'),
 };
 
 /** Whether a need is low enough to actually cost health, as opposed to merely reading badly. */
@@ -117,10 +114,8 @@ export const getStatusEffects = (pet: PetState): StatusEffect[] => {
     });
   }
 
-  // Buffs are suppressed while anything is wrong. `mind` is not a vital need, so
-  // a foggy pet with its other needs high really is regenerating health — but
-  // "Thriving" sitting beside "Foggy" reads as a contradiction rather than as the
-  // two separate facts it is, and the debuff is the one worth acting on.
+  // Buffs are suppressed while anything is wrong: the debuff is the one worth
+  // acting on.
   const thriving = effects.length === 0 && VITAL_NEEDS.every((need) => pet[need] >= THRIVING_NEED);
   if (thriving) {
     effects.push({

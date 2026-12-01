@@ -13,7 +13,6 @@ const BY_AILMENT: Record<PetAilment, string> = {
   starving: '😩',
   exhausted: '😴',
   sad: '😢',
-  foggy: '😵‍💫',
 };
 const BY_MOOD: Record<PetMood, string> = {
   bright: '😄',

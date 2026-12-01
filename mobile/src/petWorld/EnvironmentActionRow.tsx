@@ -11,14 +11,13 @@ import type { EnvironmentId } from './types';
 
 /**
  * The Snapchat-style hotbar across the bottom of every scene: a translucent
- * full-width strip with five fixed-position icons on it and the room visible
+ * full-width strip with three fixed-position icons on it and the room visible
  * THROUGH it. The current scene's icon is filled in; the rest are dimmed. Icons
- * never move and all five are always shown -- the active one is inert, since
+ * never move and all three are always shown -- the active one is inert, since
  * the room you are standing in is not a place you can travel to.
  *
- * Pure navigation. Each scene's own action (log a meal, a workout, steps, a mind
- * session) is that scene's floating call to action above the pet, not a slot
- * here.
+ * Pure navigation. Each scene's own action (log a meal, a workout) is that
+ * scene's floating call to action above the pet, not a slot here.
  */
 
 const LIVING_ROOM_FILLED = require('../../assets/buttons/nav/living_room_filled.png');
@@ -27,32 +26,26 @@ const KITCHEN_FILLED = require('../../assets/buttons/nav/kitchen_filled.png');
 const KITCHEN_OUTLINE = require('../../assets/buttons/nav/kitchen_outline.png');
 const GYM_FILLED = require('../../assets/buttons/nav/gym_filled.png');
 const GYM_OUTLINE = require('../../assets/buttons/nav/gym_outline.png');
-const OUTDOORS_FILLED = require('../../assets/buttons/nav/outdoors_filled.png');
-const OUTDOORS_OUTLINE = require('../../assets/buttons/nav/outdoors_outline.png');
-const STUDY_FILLED = require('../../assets/buttons/nav/study_filled.png');
-const STUDY_OUTLINE = require('../../assets/buttons/nav/study_outline.png');
 
 interface SceneButton {
   id: EnvironmentId;
   /** A verb phrase, so a screen reader announces it as somewhere to go. */
   accessibilityLabel: string;
-  /** Under the icon: what you do there, not the room's name ("Mind", not "Study"). */
+  /** Under the icon: what you do there, not the room's name ("Food", not "Kitchen"). */
   label: string;
   filledSource: ImageSourcePropType;
   outlineSource: ImageSourcePropType;
 }
 
 /**
- * The five destinations, fixed left-to-right order -- never reflowed, never
- * filtered. Outside leads, the living room sits dead centre and the Gym is to
- * its right, per the product owner's layout call.
+ * The three destinations, fixed left-to-right order -- never reflowed, never
+ * filtered. The living room sits dead centre, the Kitchen to its left and the
+ * Gym (workouts, runs, walks and rides) to its right.
  */
 const SCENES: readonly SceneButton[] = [
-  { id: 'outside', label: t('Outside'), accessibilityLabel: t('Go outdoors'), filledSource: OUTDOORS_FILLED, outlineSource: OUTDOORS_OUTLINE },
   { id: 'kitchen', label: t('Food'), accessibilityLabel: t('Go to the kitchen'), filledSource: KITCHEN_FILLED, outlineSource: KITCHEN_OUTLINE },
   { id: 'main', label: t('Home'), accessibilityLabel: t('Back to the living room'), filledSource: LIVING_ROOM_FILLED, outlineSource: LIVING_ROOM_OUTLINE },
   { id: 'gym', label: t('Gym'), accessibilityLabel: t('Go to the gym'), filledSource: GYM_FILLED, outlineSource: GYM_OUTLINE },
-  { id: 'study', label: t('Mind'), accessibilityLabel: t('Go to the study'), filledSource: STUDY_FILLED, outlineSource: STUDY_OUTLINE },
 ];
 
 // Clears the home indicator on modern iPhones without pulling in a safe-area
@@ -98,7 +91,7 @@ export interface EnvironmentActionRowProps {
 }
 
 /**
- * A floating glass pill holding the five rooms, with a softer pill sliding
+ * A floating glass pill holding the three rooms, with a softer pill sliding
  * behind the one you are in -- the pattern iOS's own tab bars use.
  */
 export function EnvironmentActionRow({ current, onNavigate, night, onPaper = false }: EnvironmentActionRowProps) {
@@ -188,7 +181,7 @@ const styles = themedStyles(() => ({
 }));
 
 /** The rooms the first-run tour points at (see FirstRunTour); the others need no wrapper. */
-const TOUR_ROOMS: Partial<Record<EnvironmentId, TourTargetId>> = { kitchen: 'kitchen', gym: 'gym', outside: 'outside', study: 'study' };
+const TOUR_ROOMS: Partial<Record<EnvironmentId, TourTargetId>> = { kitchen: 'kitchen', gym: 'gym' };
 
 function TourableScene({ id, scale, children }: { id: EnvironmentId; scale: number; children: React.ReactNode }) {
   const target = TOUR_ROOMS[id];

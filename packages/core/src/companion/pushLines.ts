@@ -24,7 +24,6 @@ const EVENT_KINDS = [
   'STEP_GOAL_REACHED',
   'SLEEP_GOAL_REACHED',
   'POOR_SLEEP',
-  'BRAIN_GAME_PLAYED',
   'HEALTHY_MEAL_LOGGED',
   'MEAL_LOGGED',
 ] as const;
@@ -52,7 +51,7 @@ export const PUSH_LINE_SPECS: Record<PushLineKind, { brief: string; placeholders
     placeholders: ['weekday'],
   },
   streak_at_risk: {
-    brief: "You're on a {streak}-day streak of them logging something, it's evening and nothing today. Mention it lightly; a meal, a walk or a quick mind game counts.",
+    brief: "You're on a {streak}-day streak of them logging something, it's evening and nothing today. Mention it lightly; a meal, a walk or a workout counts.",
     placeholders: ['streak'],
   },
   important_event: {
@@ -68,7 +67,6 @@ export const PUSH_LINE_SPECS: Record<PushLineKind, { brief: string; placeholders
   'event:STEP_GOAL_REACHED': { brief: 'They hit their step goal. Wonder where they went.' },
   'event:SLEEP_GOAL_REACHED': { brief: 'They slept a full night. Be pleased for them.' },
   'event:POOR_SLEEP': { brief: 'They slept badly. Show you noticed and care, keep it light.' },
-  'event:BRAIN_GAME_PLAYED': { brief: 'They just played a mind game with you. React like you were playing along.' },
   'event:HEALTHY_MEAL_LOGGED': { brief: "They logged a good meal, so you ate too. You don't know what the food was." },
   'event:MEAL_LOGGED': { brief: "They logged a meal, so you ate too. You don't know what it was. Never lecture." },
 };

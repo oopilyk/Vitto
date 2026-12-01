@@ -159,7 +159,7 @@ describe('Today step goal', () => {
     let tree!: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(
-        <TodayScreen pet={createPet('u', 'Miso')} events={[]} profile={profile} stepGoal={10000} onStepGoalChange={(goal) => goals.push(goal)} onTrainMind={() => {}} onOpenProfile={() => {}} onClose={() => {}} />,
+        <TodayScreen pet={createPet('u', 'Miso')} events={[]} profile={profile} stepGoal={10000} onStepGoalChange={(goal) => goals.push(goal)} onOpenProfile={() => {}} onClose={() => {}} />,
       );
     });
     act(() => field(tree, 'Daily step goal').props.onChangeText(''));

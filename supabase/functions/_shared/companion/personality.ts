@@ -27,7 +27,6 @@ const EVENT_INFLUENCE: Partial<Record<CompanionEventType, Partial<Record<Trait, 
   WORKOUT_COMPLETED: { energetic: 0.005, competitive: 0.003 },
   STEP_GOAL_REACHED: { energetic: 0.004 },
   SLEEP_GOAL_REACHED: { calm: 0.005 },
-  BRAIN_GAME_PLAYED: { curious: 0.005, calm: 0.002 },
   HEALTHY_MEAL_LOGGED: { calm: 0.002 },
 };
 

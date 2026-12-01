@@ -1,5 +1,4 @@
 import type {
-  BrainTrainingMetadata,
   HealthEvent,
   MealMetadata,
   SleepMetadata,
@@ -14,8 +13,8 @@ import { t } from '../i18n';
 // Insights: what the collected health data says about the user.
 //
 // Every other domain module turns behaviour into pet stats. This one turns it into
-// plain-English findings the pet can pass on -- "sharper puzzle days seem to follow
-// your longer nights". Pure functions over `HealthEvent[]`, like `streaks.ts`: no I/O,
+// plain-English findings the pet can pass on -- "bigger lifting days seem to follow
+// your higher-protein days". Pure functions over `HealthEvent[]`, like `streaks.ts`: no I/O,
 // no platform code, and `today` is always an argument.
 //
 // The statistics are deliberately modest. Days are split into two groups around a
@@ -32,10 +31,6 @@ export const MIN_DAYS_PER_GROUP = 5;
 export const MIN_PAIRED_DAYS = 12;
 /** Relative difference of group means below this is treated as noise and not reported. */
 export const MIN_RELATIVE_EFFECT = 0.1;
-/** A night shorter than six hours counts as a short night. */
-export const SHORT_SLEEP_MINUTES = 360;
-/** A day with at least this many steps counts as an active day. */
-export const ACTIVE_STEPS = 8000;
 /**
  * Protein days are split at this quantile of the user's own paired days -- the median.
  * Protein needs scale with body size, so a fixed gram cutoff would put a small eater
@@ -63,10 +58,6 @@ export interface DailyHealthRow {
   dateKey: string;
   /** Minutes asleep in the night that ended on this morning. Summed when a night arrives in pieces. */
   asleepMinutes?: number;
-  /** Correct answers over questions asked across the day's brain sessions, 0..1. */
-  mindAccuracy?: number;
-  /** Questions asked across the day's brain sessions -- the weight behind `mindAccuracy`. */
-  mindQuestions?: number;
   /** Highest step total reported for the day. Each sync carries the day's running total, so summing would double count. */
   steps?: number;
   /** Loaded volume (Σ weight×reps) across the day's workouts that recorded stats. */
@@ -77,7 +68,7 @@ export interface DailyHealthRow {
   mealSignals?: MealSignalCounts;
 }
 
-export type InsightKind = 'sleep-mind' | 'protein-volume' | 'steps-mind';
+export type InsightKind = 'protein-volume';
 
 export type InsightDirection = 'higher' | 'lower';
 
@@ -108,9 +99,8 @@ const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Which day an event counts toward. Sleep is stamped to the morning it ended (`night`),
- * a WordPuzzle session to its `puzzleDate`, and a step total to its `date` -- the same
- * attribution the dashboard and streaks use, so a puzzle or a night carried past
- * midnight lands on the day it belongs to.
+ * and a step total to its `date` -- the same attribution the dashboard and streaks
+ * use, so a night carried past midnight lands on the day it belongs to.
  */
 export const insightDateKey: EventDateKey = (event) => {
   const fallback = () => toDateKey(new Date(event.occurredAt));
@@ -118,8 +108,6 @@ export const insightDateKey: EventDateKey = (event) => {
   switch (event.type) {
     case 'SLEEP':
       return stamped((event.metadata as SleepMetadata | undefined)?.night);
-    case 'BRAIN_TRAINING':
-      return stamped((event.metadata as BrainTrainingMetadata | undefined)?.puzzleDate);
     case 'STEP_ACTIVITY':
       return stamped((event.metadata as StepMetadata | undefined)?.date);
     default:
@@ -148,22 +136,6 @@ const buildRow = (dateKey: string, dayEvents: HealthEvent[]): DailyHealthRow => 
     .filter(isCount);
   const asleepMinutes = sumOrAbsent(asleep);
   if (asleepMinutes !== undefined) row.asleepMinutes = asleepMinutes;
-
-  // Weighted by questions asked: a one-question warm-up must not count as much as a
-  // twenty-question round, which a mean of per-session accuracies would let it do.
-  let correct = 0;
-  let total = 0;
-  for (const event of dayEvents) {
-    if (event.type !== 'BRAIN_TRAINING') continue;
-    const metadata = event.metadata as BrainTrainingMetadata | undefined;
-    if (!metadata || !isCount(metadata.correct) || !isCount(metadata.total) || metadata.total === 0) continue;
-    correct += Math.min(metadata.correct, metadata.total);
-    total += metadata.total;
-  }
-  if (total > 0) {
-    row.mindAccuracy = correct / total;
-    row.mindQuestions = total;
-  }
 
   const stepTotals = dayEvents
     .filter((event) => event.type === 'STEP_ACTIVITY')
@@ -316,40 +288,6 @@ export const pairDays = (
 
 const percent = (effectSize: number): string => `${Math.round(Math.abs(effectSize) * 100)}%`;
 
-/** 8000 -> "8,000" without leaning on the runtime's locale tables. */
-const withThousands = (value: number): string => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-
-/**
- * Sleep in the night that ended on a morning, against the mind accuracy of that same
- * day -- which is the day after the night, since `night` is stamped to the morning.
- */
-export const compareSleepToMind = (rows: DailyHealthRow[]): Insight | null => {
-  const pairs = pairDays(rows, (row) => row.asleepMinutes, (row) => row.mindAccuracy);
-  const comparison = compareGroups(pairs, SHORT_SLEEP_MINUTES);
-  if (!comparison) return null;
-  // Every count in the sentence is plural: a comparison needs MIN_PAIRED_DAYS in all and MIN_DAYS_PER_GROUP a side.
-  const numbers = {
-    hours: SHORT_SLEEP_MINUTES / 60,
-    percent: percent(comparison.effectSize),
-    days: comparison.sampleDays,
-    under: comparison.under.days,
-    over: comparison.over.days,
-  };
-  return {
-    id: `sleep-mind-${comparison.direction}`,
-    kind: 'sleep-mind',
-    headline:
-      comparison.direction === 'lower'
-        ? t('Your sharper puzzle days seem to follow your longer nights.')
-        : t('Your sharper puzzle days have tended to follow your shorter nights, oddly enough.'),
-    detail:
-      comparison.direction === 'lower'
-        ? t('On days after less than {hours} hours of sleep, your mind accuracy averaged {percent} lower ({days} days: {under} short nights, {over} fuller).', numbers)
-        : t('On days after less than {hours} hours of sleep, your mind accuracy averaged {percent} higher ({days} days: {under} short nights, {over} fuller).', numbers),
-    ...comparison,
-  };
-};
-
 /** Protein eaten on one day, against the loaded volume of the next day's workouts. */
 export const compareProteinToVolume = (rows: DailyHealthRow[]): Insight | null => {
   const pairs = pairDays(rows, (row) => row.macros?.proteinGrams, (row) => row.workoutVolume, 1);
@@ -379,38 +317,9 @@ export const compareProteinToVolume = (rows: DailyHealthRow[]): Insight | null =
   };
 };
 
-/** Steps on a day, against the mind accuracy of the same day. */
-export const compareStepsToMind = (rows: DailyHealthRow[]): Insight | null => {
-  const pairs = pairDays(rows, (row) => row.steps, (row) => row.mindAccuracy);
-  const comparison = compareGroups(pairs, ACTIVE_STEPS);
-  if (!comparison) return null;
-  const numbers = {
-    steps: withThousands(ACTIVE_STEPS),
-    percent: percent(comparison.effectSize),
-    days: comparison.sampleDays,
-    under: comparison.under.days,
-    over: comparison.over.days,
-  };
-  return {
-    id: `steps-mind-${comparison.direction}`,
-    kind: 'steps-mind',
-    headline:
-      comparison.direction === 'lower'
-        ? t('Your sharper puzzle days seem to be the ones we explored more.')
-        : t('Your sharper puzzle days seem to be the quieter ones, oddly enough.'),
-    detail:
-      comparison.direction === 'lower'
-        ? t('On days under {steps} steps, your mind accuracy averaged {percent} lower ({days} days: {under} quieter, {over} active).', numbers)
-        : t('On days under {steps} steps, your mind accuracy averaged {percent} higher ({days} days: {under} quieter, {over} active).', numbers),
-    ...comparison,
-  };
-};
-
 /** Fixed order: the list is stable across calls and across reorderings of the input. */
 const COMPARISONS: ((rows: DailyHealthRow[]) => Insight | null)[] = [
-  compareSleepToMind,
   compareProteinToVolume,
-  compareStepsToMind,
 ];
 
 /**

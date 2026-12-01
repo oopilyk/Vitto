@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import {
   careMomentCount,
-  type BrainTrainingMetadata,
   DECAY_PERIOD_MS,
   DECAY_PER_DAY,
   HUNGRY_NUTRITION_THRESHOLD,
@@ -17,13 +16,9 @@ import {
   calculateQualifyingStreaks,
   careCountsByType,
   daysWithPet,
-  findWordPuzzleEventForDate,
   getActiveDateKeys,
   getPetBuild,
-  wordPuzzleStreak,
-  isSameDay,
   statValue,
-  toDateKey,
   MOOD_WORD,
   type PetForm,
   coinsOf,
@@ -38,7 +33,7 @@ import { sheetForPet, portraitFrame } from '../components/petSprites';
 import { Kicker } from '../components/ui';
 import { colors, fonts, layout, text, themedStyles } from '../theme';
 import { SETTINGS_MAX_WIDTH } from '../components/settingsKit';
-import { formatLocale, t, tn, tx, wordPuzzleAvailable } from '../i18n';
+import { formatLocale, t, tn, tx } from '../i18n';
 
 interface Props {
   /**
@@ -53,8 +48,6 @@ interface Props {
   onShare?: () => void;
   /** Wears another form: the base look, or any evolution already earned. */
   onChooseForm?: (form: PetForm) => void;
-  /** Today's word puzzle has guesses in it but is not finished. */
-  wordPuzzleStarted?: boolean;
 }
 
 const HOME_INDICATOR_INSET = Platform.OS === 'ios' ? 24 : 12;
@@ -63,14 +56,12 @@ const HOME_INDICATOR_INSET = Platform.OS === 'ios' ? 24 : 12;
 const GROUP_COLOR = (): Record<PetStatGroup, string> => ({
   condition: colors.coral,
   body: colors.mintDeep,
-  mind: colors.lilacDeep,
 });
 
 const CARE_LABEL = [
   ['MEAL', t('Meals')],
   ['WORKOUT', t('Workouts')],
   ['STEP_ACTIVITY', t('Step days')],
-  ['BRAIN_TRAINING', t('Mind sessions')],
 ] as const;
 
 /**
@@ -82,7 +73,6 @@ const DECAY_RATES = {
   vitality: DECAY_PER_DAY.energy,
   energy: DECAY_PER_DAY.charge,
   happiness: DECAY_PER_DAY.happiness,
-  mind: DECAY_PER_DAY.mind,
 };
 
 /**
@@ -136,14 +126,13 @@ function Card({
 const GROUP_INFO = (petName: string): Record<PetStatGroup, { title: string; intro: string; outro?: string }> => ({
   condition: {
     title: t('Condition'),
-    intro: t('How {pet} is doing right now. Hunger, vitality, energy, happiness and mind fade on their own; everything else only ever climbs.', { pet: petName }),
+    intro: t('How {pet} is doing right now. Hunger, vitality, energy and happiness fade on their own; everything else only ever climbs.', { pet: petName }),
     outro: t(
-      'Vitality −{vitality} · Energy −{energy} · Happiness −{happiness} · Mind −{mind}, every day without care. Hunger follows what you ate in the last 24 hours instead. Health has no timer of its own. Meals move it by what was on the plate, and beyond that it climbs while hunger, vitality and happiness are all comfortable and drains for each one you let bottom out.',
+      'Vitality −{vitality} · Energy −{energy} · Happiness −{happiness}, every day without care. Hunger follows what you ate in the last 24 hours instead. Health has no timer of its own. Meals move it by what was on the plate, and beyond that it climbs while hunger, vitality and happiness are all comfortable and drains for each one you let bottom out.',
       DECAY_RATES,
     ),
   },
   body: { title: t('Body'), intro: t('Built up through training, and it stays built.') },
-  mind: { title: t('Mind'), intro: t('How sharp {pet} is. It fades a little each day without a game.', { pet: petName }) },
 });
 
 /** One card's explanations, on their own page: the card itself only shows the bars. */
@@ -174,24 +163,6 @@ function StatInfoPage({ group, petName, onBack }: { group: PetStatGroup; petName
     </View>
   );
 }
-
-/**
- * Which brain sessions count toward a given day. The timed games are stamped the
- * moment they finish, so their completion time is their day. WordPuzzle fixes its day
- * when the board opens, so it is keyed on `puzzleDate` instead — a puzzle carried
- * past midnight still belongs to the day it was set for.
- */
-const mindEventsForDay = (
-  events: HealthEvent[],
-  day: Date,
-): HealthEvent<BrainTrainingMetadata>[] => {
-  const dayKey = toDateKey(day);
-  return events.filter((event): event is HealthEvent<BrainTrainingMetadata> => {
-    if (event.type !== 'BRAIN_TRAINING') return false;
-    const { puzzleDate } = event.metadata as BrainTrainingMetadata;
-    return puzzleDate ? puzzleDate === dayKey : isSameDay(event.occurredAt, day);
-  });
-};
 
 /**
  * One stat tile. A single long word ("Balanced") used to break mid-word in the
@@ -240,18 +211,12 @@ const describeMood = (pet: PetState): string => {
   return t('Fed and lively, not quite at 65 vitality and happiness together yet.');
 };
 
-export function PetStatsScreen({ pet, events, onClose, onShare, onChooseForm, wordPuzzleStarted = false }: Props) {
+export function PetStatsScreen({ pet, events, onClose, onShare, onChooseForm }: Props) {
   const now = new Date();
   const sheet = sheetForPet(pet);
   const streaks = calculateQualifyingStreaks(events, now);
   const last7 = careCountsByType(events, 7, now);
   const last30 = careCountsByType(events, 30, now);
-
-  const todaysMind = mindEventsForDay(events, now);
-  const bestMindScore = todaysMind.reduce((best, event) => Math.max(best, event.metadata.score), 0);
-
-  const todaysWordPuzzle = findWordPuzzleEventForDate(events, toDateKey(now));
-  const wordPuzzleDays = wordPuzzleStreak(events, now);
 
   const lastEventAt = pet.lastEventAt ? new Date(pet.lastEventAt) : null;
   const daysSinceCare = lastEventAt
@@ -380,38 +345,6 @@ export function PetStatsScreen({ pet, events, onClose, onShare, onChooseForm, wo
 
         <Card title={t('Body')} onInfo={() => setInfo('body')}>
           {renderGroup('body')}
-        </Card>
-
-        <Card title={t('Mind')} onInfo={() => setInfo('mind')}>
-          {renderGroup('mind')}
-          <View style={styles.moodRow}>
-            <Text style={styles.moodValue}>
-              {t("Today's best mind score: {score}", { score: bestMindScore || '—' })}
-            </Text>
-          </View>
-          {/* Only where the puzzle is offered (see wordPuzzleAvailable). */}
-          {wordPuzzleAvailable() ? (
-          <View style={styles.moodRow}>
-            <Text style={styles.moodValue}>
-              {todaysWordPuzzle
-                ? t("Today's word puzzle: {score}", { score: todaysWordPuzzle.metadata.score })
-                : wordPuzzleStarted
-                  ? t("Today's word puzzle: in progress")
-                  : t("Today's word puzzle: not played yet")}
-            </Text>
-            {todaysWordPuzzle ? (
-              <Text style={styles.moodHint}>
-                {todaysWordPuzzle.metadata.correct > 0
-                  ? t('Solved in {guesses} guesses.', { guesses: todaysWordPuzzle.metadata.roundOutcomes?.[0]?.guessesUsed ?? '?' })
-                  : t('Not solved today.')}
-              </Text>
-            ) : null}
-            <View style={styles.facts}>
-              <Fact label={t('word puzzle streak')} value={String(wordPuzzleDays.currentStreak)} />
-              <Fact label={tx('the longest streak of days', 'longest run')} value={String(wordPuzzleDays.longestStreak)} />
-            </View>
-          </View>
-          ) : null}
         </Card>
 
         <Card title={t('Consistency')}>

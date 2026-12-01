@@ -38,6 +38,9 @@ const careLogTypesInLatestMigration = (): string[] => {
 
 describe('pet_care_log.type check constraint', () => {
   it('allows exactly CARE_EVENT_TYPES, in the same order', () => {
-    expect(careLogTypesInLatestMigration()).toEqual([...CARE_EVENT_TYPES]);
+    // The retired mind games' BRAIN_TRAINING stays allowed so the rows already
+    // logged keep satisfying the constraint; the app never writes it again.
+    const live = careLogTypesInLatestMigration().filter((type) => type !== 'BRAIN_TRAINING');
+    expect(live).toEqual([...CARE_EVENT_TYPES]);
   });
 });

@@ -62,45 +62,6 @@
 .scanner-zone{margin:18px 0;text-align:center}.scanner-zone video{width:100%;max-height:280px;background:#000;border-radius:6px;object-fit:cover}.scanner-zone small{display:block;margin-top:10px;color:#8a918c}
 
 .lilac{background:#e3ddf0;color:#6b5b8f}
-.mind-card{max-height:min(88vh,860px);overflow-y:auto}
-.mind-intro{margin:20px 0 0;color:#6f7871;font-size:14px;line-height:1.6}
-.mind-choices{display:grid;gap:12px;margin:18px 0 4px}
-.mind-choices button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid #dedbd3;background:#fffdf8;padding:16px 15px;border-radius:14px;cursor:pointer;color:#26312d;transition:border-color .2s ease,transform .2s ease}
-.mind-choices button:hover{border-color:#a9b3a8;transform:translateY(-2px)}
-.mind-choices b{display:block;font-size:14px}
-.mind-choices small{display:block;margin-top:3px;font-size:11px;color:#999f98}
-.mind-choices strong{margin-left:auto;font-size:19px;font-weight:400;color:#b1b6b0}
-.mind-scoreboard{display:flex;flex-wrap:wrap;gap:18px;margin:22px 0 0;font:10px 'DM Mono';letter-spacing:.06em;color:#8a918c}
-.mind-scoreboard b{font:600 17px 'DM Sans';color:#26312d;margin-right:4px}
-.mind-problem{margin:14px 0 0;padding:26px 22px;border:1px solid rgba(132,160,138,.3);border-radius:20px;background:linear-gradient(180deg,#e7efe5 0%,#dfeae0 100%);display:grid;gap:14px;justify-items:center;transition:background .2s ease,border-color .2s ease}
-.mind-problem.mind-right{border-color:#8fae91;background:linear-gradient(180deg,#dcecdb 0%,#cfe4d1 100%)}
-.mind-problem.mind-wrong{border-color:#d8a396;background:linear-gradient(180deg,#f5e3de 0%,#efd7d0 100%)}
-.mind-prompt{margin:0;font:600 46px Fraunces,serif;letter-spacing:-.03em;color:#26312d}
-.mind-problem input{width:min(100%,240px);padding:13px 15px;border:1px solid #c7cdc5;border-radius:12px;background:#fffdf8;font:600 22px 'DM Sans';color:#26312d;text-align:center;outline:none}
-.mind-problem input:focus{border-color:#d85d45}
-.mind-problem .primary{margin-top:0}
-.mind-passage{margin:20px 0 0;padding:22px;border:1px solid #dedbd3;border-radius:18px;background:#fffdf8}
-.mind-passage h3{margin:0 0 12px;font:600 22px Fraunces,serif;letter-spacing:-.03em}
-.mind-passage p{margin:0 0 12px;color:#4e5b55;font-size:14px;line-height:1.7}
-.mind-passage p:last-child{margin-bottom:0}
-.mind-note{margin:12px 0 0;color:#999f98;font:10px 'DM Mono';letter-spacing:.05em}
-.mind-quiz{margin:20px 0 0;padding:0 0 0 18px;display:grid;gap:20px}
-.mind-quiz li{color:#8a918c;font:10px 'DM Mono'}
-.mind-quiz p{margin:0 0 10px;color:#26312d;font:500 15px 'DM Sans';line-height:1.4}
-.mind-quiz label{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:6px;border:1px solid #dedbd3;border-radius:12px;background:#fffdf8;font:14px 'DM Sans';color:#4e5b55;cursor:pointer;transition:border-color .2s ease}
-.mind-quiz label:hover{border-color:#a9b3a8}
-.mind-quiz label.mind-chosen{border-color:#d85d45;background:#fbf1ee;color:#26312d}
-.mind-quiz input{accent-color:#d85d45}
-.mind-review{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}
-.mind-review li{padding:12px 14px;border:1px solid #e5e2db;border-radius:12px;background:#fffdf8}
-.mind-review b{display:block;font:500 13px 'DM Sans';color:#26312d}
-.mind-review small{display:block;margin-top:4px;color:#8a918c;font:11px 'DM Mono';line-height:1.5}
-.mind-panel-start{font:500 12px 'DM Mono';color:#6b5b8f;white-space:nowrap}
-.mind-panel-start span{margin-left:8px;color:#d85d45}
-.mind-stat-line{display:flex;align-items:center;gap:9px;margin-top:10px!important;font:10px 'DM Mono';letter-spacing:.06em;color:#8a918c}
-.mind-stat-line i{display:block;width:130px;height:4px;border-radius:3px;background:#deded7;overflow:hidden}
-.mind-stat-line em{display:block;height:100%;background:#6b5b8f;border-radius:3px;transition:width .4s ease}
-.mind-stat-line b{color:#26312d;font:600 12px 'DM Sans'}
 .slate{background:#dfe1e4;color:#6a7079}
 .action-soon{cursor:default!important;opacity:.55}
 .action-soon:hover{border-color:#dedbd3!important;transform:none!important}

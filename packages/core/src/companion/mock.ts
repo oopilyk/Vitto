@@ -46,7 +46,6 @@ export const mockProactive = (situation: string): string => {
   if (s.includes('slept badly')) return "You look tired. Not in a mean way. In a 'please nap' way.";
   if (s.includes('slept')) return "A full night. Who ARE you. I'm so pleased.";
   if (s.includes('levelled up')) return 'I LEVELLED UP. We did that. Mostly you. But also me.';
-  if (s.includes('mind game')) return 'My head feels so clear. Again tomorrow?';
   if (s.includes('meal')) return pick(s, ['Ooh. We ate. I approve.', 'Mmm. Same again sometime?']);
   if (s.includes('back after')) return "There you are. I wasn't worried. (I was a bit worried.)";
   return 'Hey. Thinking about you, for the record.';

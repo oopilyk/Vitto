@@ -7,7 +7,7 @@ import { colors, fonts, getColorScheme, layout, text, themedStyles } from '../th
 import { t } from '../i18n';
 
 /**
- * A room as a page: the Gym, the Kitchen, Outside and the Study.
+ * A room as a page: the Gym and the Kitchen.
  *
  * An ordinary page in the app's own style, like Stats or Today. At its top is
  * a window: a framed picture of the room with the pet standing in it (the stage
@@ -342,7 +342,7 @@ export function PanelPage({ footer, children }: { footer?: ReactNode; children: 
           contentContainerStyle={[styles.content, { paddingBottom: (showFooter ? footerSpace + 18 : 28) + barInset }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          // A field on the room's own page (Outside's distance): iOS keeps it
+          // A field on the room's own page: iOS keeps it
           // above the keys and scrolls to it; a drag puts the keyboard away.
           automaticallyAdjustKeyboardInsets
           keyboardDismissMode="on-drag"

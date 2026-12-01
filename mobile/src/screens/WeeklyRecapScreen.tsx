@@ -38,7 +38,7 @@ const versus = (now: number, before: number, xp = false) => {
 
 /**
  * The week, the way Apple Fitness and Whoop sum one up: the last seven days
- * against the seven before, training, food, steps, water, mind and the pet's
+ * against the seven before, training, food, steps, water and the pet's
  * growth on one page. The Sunday evening notification opens it.
  */
 export function WeeklyRecapScreen({ pet, events, profile, stepGoal, onClose, backLabel = t('Today') }: Props) {
@@ -46,7 +46,7 @@ export function WeeklyRecapScreen({ pet, events, profile, stepGoal, onClose, bac
   const unit = profile.weightUnit;
   const journal = useMemo(() => petJournal(pet, recap), [pet, recap]);
   const headline =
-    recap.workouts + recap.mealDays + recap.mindSessions === 0
+    recap.workouts + recap.mealDays === 0
       ? t('A quiet week. {pet} is ready for the next one.', { pet: pet.name })
       : t('{pet} grew {xp} XP with you this week.', { pet: pet.name, xp: recap.xp.toLocaleString(formatLocale()) });
 
@@ -88,7 +88,6 @@ export function WeeklyRecapScreen({ pet, events, profile, stepGoal, onClose, bac
         <StatGrid>
           <StatTile value={recap.averageSteps === null ? '—' : recap.averageSteps.toLocaleString(formatLocale())} label={t('steps a day')} note={t('goal hit {days} of 7 days', { days: recap.stepGoalDays })} />
           <StatTile value={`${recap.waterDays}/7`} label={t('days water goal')} />
-          <StatTile value={String(recap.mindSessions)} label={t('mind sessions')} />
           {recap.weightChangeKg !== null ? (
             <StatTile
               value={`${recap.weightChangeKg > 0 ? '+' : recap.weightChangeKg < 0 ? '−' : ''}${Math.abs(Math.round(convertWeightValue(recap.weightChangeKg, 'kg', unit) * 10) / 10)} ${unit}`}

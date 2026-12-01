@@ -7,12 +7,16 @@ import {
   type PetMember,
   type PetSaveResult,
   type PetState,
-  type WordPuzzleRoundOutcome,
+  evolvedBuildOf,
+  focusAreasOf,
+  isHealthEventType,
+  type EvolvedBuild,
 } from '@vitto/core';
 import { t } from '../i18n';
 
 const petKey = 'vitto.pet';
 const eventKey = 'vitto.events';
+/** The retired word puzzle's half-played board. Still wiped on reset. */
 const wordPuzzleKey = 'vitto.wordpuzzle.progress';
 /** Where a saved gym used to be kept, before that feature went. Still wiped on reset. */
 const legacyGymKey = 'vitto.gym';
@@ -42,24 +46,6 @@ const MAX_STORED_EVENTS = 2000;
 const CARE_PARTNERS_OFFLINE_MESSAGE = t('Care partners need an online account.');
 
 /**
- * A day's WordPuzzle in flight.
- *
- * Only the player's own guesses are kept -- never the answers. The board rebuilds
- * itself from the guesses alone, and a device backup or file dump of a half-finished
- * game must not hand over the words the player has not solved yet.
- */
-export interface WordPuzzleProgress {
-  puzzleDate: string;
-  startedAt: string;
-  /** The round to resume at; equals the round count once every round is played. */
-  roundIndex: number;
-  /** Guesses per round, in order. */
-  guesses: string[][];
-  /** One entry per completed round. */
-  outcomes: WordPuzzleRoundOutcome[];
-}
-
-/**
  * AsyncStorage is promise-based, so every method here is async — the web version
  * could read localStorage synchronously during render, and callers had to change.
  */
@@ -73,7 +59,12 @@ export class LocalRepository {
       pushingStrength: pet.pushingStrength ?? 10,
       pullingStrength: pet.pullingStrength ?? 10,
       legStrength: pet.legStrength ?? 10,
-      mind: pet.mind ?? 20,
+      // Kept from before the mind games were retired: a `mind` care area and the
+      // scholar evolution read as never chosen, never earned.
+      careAreas: focusAreasOf(pet.careAreas),
+      evolvedBuild: evolvedBuildOf(pet.evolvedBuild),
+      earnedBuilds: pet.earnedBuilds?.map(evolvedBuildOf).filter((build): build is EvolvedBuild => Boolean(build)),
+      chosenBuild: evolvedBuildOf(pet.chosenBuild),
       adoptedAt: pet.adoptedAt ?? new Date().toISOString(),
     };
   }
@@ -84,7 +75,8 @@ export class LocalRepository {
 
   async loadEvents(): Promise<HealthEvent[]> {
     const value = await AsyncStorage.getItem(eventKey);
-    return value ? (JSON.parse(value) as HealthEvent[]) : [];
+    // Without the retired mind games' sessions.
+    return value ? (JSON.parse(value) as HealthEvent[]).filter((event) => isHealthEventType(event.type)) : [];
   }
 
   async saveEvent(event: HealthEvent): Promise<void> {
@@ -117,19 +109,6 @@ export class LocalRepository {
         [event, ...events.filter((existing) => existing.id !== event.id)].slice(0, MAX_STORED_EVENTS),
       ),
     );
-  }
-
-  async loadWordPuzzleProgress(): Promise<WordPuzzleProgress | null> {
-    const value = await AsyncStorage.getItem(wordPuzzleKey);
-    return value ? (JSON.parse(value) as WordPuzzleProgress) : null;
-  }
-
-  async saveWordPuzzleProgress(progress: WordPuzzleProgress): Promise<void> {
-    await AsyncStorage.setItem(wordPuzzleKey, JSON.stringify(progress));
-  }
-
-  async clearWordPuzzleProgress(): Promise<void> {
-    await AsyncStorage.removeItem(wordPuzzleKey);
   }
 
   async loadProfile<T>(): Promise<T | null> {

@@ -74,7 +74,6 @@ const EVENT_PRIORITY: Partial<Record<CompanionEventType, number>> = {
   STEP_GOAL_REACHED: 6,
   SLEEP_GOAL_REACHED: 5,
   POOR_SLEEP: 5,
-  BRAIN_GAME_PLAYED: 5,
   HEALTHY_MEAL_LOGGED: 4,
   MEAL_LOGGED: 4,
   WATER_GOAL_REACHED: 4,
@@ -92,8 +91,6 @@ const EVENT_HINT: Partial<Record<CompanionEventType, string>> = {
   HEALTHY_MEAL_LOGGED: 'They just logged a good meal, which means you ate too. React to the actual food, with your personality.',
   MEAL_LOGGED:
     'They just logged a meal, which means you ate too. React to the actual food. If it was a treat or junk, enjoy it with them; never lecture.',
-  BRAIN_GAME_PLAYED:
-    'They just finished a mind game with you. React to how it went (the score or result is in the details), like a friend who was playing along.',
   LEVEL_UP: "You just levelled up because of how they've been living. You feel it. Be delighted, share the credit.",
   USER_RETURNED_AFTER_ABSENCE: "They're back after being away for days. Show you noticed.",
   WATER_GOAL_REACHED: 'They just hit their water goal for the day, and you drank along. React your own way, short and light.',
@@ -174,7 +171,7 @@ const streakAtRisk = (input: TriggerInput): TriggerFire | null => {
   if (loggedSomethingToday || careStreakDays < 3 || firedToday(input, 'streak_at_risk')) return null;
   return {
     key: 'streak_at_risk',
-    situation: `You two are on a ${careStreakDays}-day streak of them logging something every day, and today nothing's been logged yet and it's evening. Mention it lightly, as something you'd like to keep going together. A meal, a walk or one quick mind game would count. No pressure, no guilt.`,
+    situation: `You two are on a ${careStreakDays}-day streak of them logging something every day, and today nothing's been logged yet and it's evening. Mention it lightly, as something you'd like to keep going together. A meal, a walk or a workout would count. No pressure, no guilt.`,
     priority: 3,
     markEventsReacted: [],
     markMemoryFollowedUp: null,

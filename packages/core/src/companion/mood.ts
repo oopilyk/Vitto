@@ -19,7 +19,6 @@ const EVENT_MOOD: Partial<Record<CompanionEventType, Array<[CompanionMood, numbe
   USER_SENT_MESSAGE: [['happy', 0.25, "you're mid-conversation"]],
   USER_RETURNED_AFTER_ABSENCE: [['excited', 0.8, "they're finally back"], ['happy', 0.5, 'they came back']],
   MEAL_LOGGED: [['happy', 0.5, 'you just ate together']],
-  BRAIN_GAME_PLAYED: [['curious', 0.7, 'you just puzzled something out together'], ['happy', 0.4, 'your head feels clear']],
   LEVEL_UP: [['proud', 0.9, 'you just levelled up'], ['excited', 0.7, 'you just levelled up']],
   SLEEP_LOGGED: [['happy', 0.3, 'they got some rest']],
   WATER_GOAL_REACHED: [['happy', 0.45, 'they drank all their water today']],
@@ -56,7 +55,6 @@ export const computeMood = (
   if (life) {
     if (life.needs.nutrition <= 25) add('hungry', 0.85, "you haven't eaten in a while and your tummy is loud");
     else if (life.needs.nutrition <= 40) add('hungry', 0.45, "you're getting peckish");
-    if (life.needs.mind <= 15) add('bored', 0.5, 'your head feels foggy and you want something to think about');
     // Energy (sleep and food) is what makes a pet sleepy; low Vitality
     // (no walks or workouts) is restlessness, cooped up with nothing to do.
     const charge = life.charge ?? 0.7;

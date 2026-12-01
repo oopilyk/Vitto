@@ -13,7 +13,6 @@ import { determineMood } from './petHealthEngine';
  *   charge     <- food too (Energy: sleep and meals; sleep alone is not a
  *                 choice anyone makes, so without meals it is held)
  *   energy     <- training or movement (workouts, steps)
- *   mind       <- mind games ('mind')
  *   happiness  <- everything, so it always counts
  *
  * "Stops mattering" is done in one place, by holding that need at a
@@ -30,7 +29,7 @@ export type CareArea = FocusArea;
 export const CARE_AREAS: readonly CareArea[] = FOCUS_AREAS;
 
 /** The needs a care area can switch off. Happiness is fed by everything, so it always counts. */
-export type OptionalNeed = 'nutrition' | 'charge' | 'energy' | 'mind';
+export type OptionalNeed = 'nutrition' | 'charge' | 'energy';
 
 /** Where a switched-off need is held: comfortably above every threshold that would ail or slow the pet. */
 export const NEUTRAL_NEED = 80;
@@ -45,7 +44,6 @@ export const untrackedNeeds = (areas: readonly CareArea[] | null | undefined): O
   const untracked: OptionalNeed[] = [];
   if (!chosen.has('nutrition')) untracked.push('nutrition', 'charge');
   if (!chosen.has('training') && !chosen.has('movement')) untracked.push('energy');
-  if (!chosen.has('mind')) untracked.push('mind');
   return untracked;
 };
 

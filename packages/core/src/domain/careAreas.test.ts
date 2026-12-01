@@ -8,27 +8,27 @@ const DAY = DECAY_PERIOD_MS;
 
 describe('care areas', () => {
   it('holds steady the needs nothing the person chose feeds', () => {
-    expect(untrackedNeeds(['nutrition', 'training', 'movement', 'mind'])).toEqual([]);
+    expect(untrackedNeeds(['nutrition', 'training', 'movement'])).toEqual([]);
     // Food off holds Energy too: meals are what keep it up without Apple Health.
-    expect(untrackedNeeds(['training', 'movement', 'mind'])).toEqual(['nutrition', 'charge']);
+    expect(untrackedNeeds(['training', 'movement'])).toEqual(['nutrition', 'charge']);
     // Vitality is fed by workouts or steps: it only stops counting with both off.
-    expect(untrackedNeeds(['nutrition', 'mind', 'movement'])).toEqual([]);
-    expect(untrackedNeeds(['nutrition', 'mind'])).toEqual(['energy']);
+    expect(untrackedNeeds(['nutrition', 'movement'])).toEqual([]);
+    expect(untrackedNeeds(['nutrition'])).toEqual(['energy']);
     // Nothing set means everything, as before.
     expect(untrackedNeeds([])).toEqual([]);
     expect(untrackedNeeds(undefined)).toEqual([]);
   });
 
   it('never lets someone switch every area off', () => {
-    expect(toggleCareArea(['mind'], 'mind')).toEqual(['mind']);
-    expect(toggleCareArea(['nutrition', 'mind'], 'nutrition')).toEqual(['mind']);
+    expect(toggleCareArea(['movement'], 'movement')).toEqual(['movement']);
+    expect(toggleCareArea(['nutrition', 'movement'], 'nutrition')).toEqual(['movement']);
     // Switched back on in the canonical order.
-    expect(toggleCareArea(['mind'], 'nutrition')).toEqual(['nutrition', 'mind']);
+    expect(toggleCareArea(['movement'], 'nutrition')).toEqual(['nutrition', 'movement']);
   });
 
   it('lifts an untracked need to comfortable, and never lowers it', () => {
     const hungry = { ...createPet('u', 'Miso'), nutrition: 5, energy: 90 };
-    const seen = applyCareAreas(hungry, ['training', 'movement', 'mind']);
+    const seen = applyCareAreas(hungry, ['training', 'movement']);
     expect(seen.nutrition).toBe(NEUTRAL_NEED);
     expect(seen.energy).toBe(90);
     expect(seen.mood).not.toBe('hungry');
@@ -42,7 +42,7 @@ describe('care areas', () => {
     expect(tracker.nutrition).toBe(0);
     expect(assessCondition(tracker).ailments).toContain('starving');
 
-    const notTracking = applyTimeDecay(pet, later, ['training', 'movement', 'mind']);
+    const notTracking = applyTimeDecay(pet, later, ['training', 'movement']);
     expect(notTracking.nutrition).toBe(NEUTRAL_NEED);
     expect(assessCondition(notTracking).ailments).not.toContain('starving');
     // And hunger costs no health: the only drain left is the needs they do track.

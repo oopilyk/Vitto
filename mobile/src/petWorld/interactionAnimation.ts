@@ -15,7 +15,6 @@ const ANIMATION_BY_AILMENT: Record<PetAilment, PetAnimation> = {
   starving: 'sad',
   exhausted: 'rest',
   sad: 'sad',
-  foggy: 'unwell',
 };
 
 /**

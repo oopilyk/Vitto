@@ -22,8 +22,6 @@ const environments: Record<EnvironmentId, EnvironmentDressing> = {
   main: dressing('main'),
   kitchen: dressing('kitchen'),
   gym: dressing('gym'),
-  outside: dressing('outside'),
-  study: dressing('study'),
 };
 
 const render = (onPetTap?: () => void) => {

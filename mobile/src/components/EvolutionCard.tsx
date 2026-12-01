@@ -26,14 +26,12 @@ interface Props {
 const STAT_WORD: Record<EvolutionProgress['stat']['key'], string> = {
   endurance: t('Endurance'),
   strength: t('Strength'),
-  mindSessions: t('Mind sessions'),
 };
 
-/** What the lead is measured in, said plainly: the scholar's is its mind score. */
+/** What the lead is measured in, said plainly. */
 const LEAD_WORD: Record<EvolutionProgress['stat']['key'], string> = {
   endurance: t('Endurance'),
   strength: t('Strength'),
-  mindSessions: t('Mind score'),
 };
 
 /** What is still missing, in the order the pet will meet it. Empty once there is nothing left. */

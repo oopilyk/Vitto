@@ -28,25 +28,17 @@ import { reactionLine } from '../petWorld/reactionLine';
 import { mainEnvironment } from '../petWorld/MainEnvironment';
 import { kitchenEnvironment } from '../petWorld/KitchenEnvironment';
 import { gymEnvironment } from '../petWorld/GymEnvironment';
-import { outsideEnvironment } from '../petWorld/OutsideEnvironment';
-import { studyEnvironment } from '../petWorld/StudyEnvironment';
 import {
   FoodPanel,
   GymPanel,
-  MindPanel,
-  OutsidePanel,
   type FoodPanelProps,
   type GymPanelProps,
-  type MindPanelProps,
-  type OutsidePanelProps,
 } from '../petWorld/RoomPanels';
 
 /** What each room's logging panel needs (see RoomPanels); the events and the time of day come from here. */
 export interface RoomPanelData {
   food: FoodPanelProps;
   gym: GymPanelProps;
-  outside: Omit<OutsidePanelProps, 'events'>;
-  mind: Omit<MindPanelProps, 'events'>;
 }
 import { toPetAvatarActivityProps } from '../petWorld/toPetAvatarActivityProps';
 import { isNightTime } from '../petWorld/timeOfDay';
@@ -80,9 +72,6 @@ interface Props {
    * user has actually chosen to pick food, not the top-level Feed tap. */
   onLogMeal: () => void;
   onLogWorkout: () => void;
-  /** Outdoors' action: opens the workout logger on its runs-and-rides list. */
-  onLogRun: () => void;
-  onTrainMind: () => void;
   /**
    * Each room's logging, laid out in the room (RoomPanel). Absent keeps the
    * rooms' single "Log …" buttons.
@@ -162,8 +151,6 @@ export function DashboardScreen({
   talkingToPet,
   onLogMeal,
   onLogWorkout,
-  onLogRun,
-  onTrainMind,
   rooms,
   onOpenProfile,
   onOpenSettings,
@@ -342,16 +329,6 @@ export function DashboardScreen({
           onStartWorkout: onLogWorkout,
           theme: roomTheme,
           panel: rooms ? <GymPanel {...rooms.gym} /> : undefined,
-        }),
-        study: studyEnvironment({
-          onTrainMind,
-          theme: roomTheme,
-          panel: rooms ? <MindPanel {...rooms.mind} events={events} /> : undefined,
-        }),
-        outside: outsideEnvironment({
-          onLogRun,
-          theme: roomTheme,
-          panel: rooms ? <OutsidePanel {...rooms.outside} events={events} /> : undefined,
         }),
       }}
     />

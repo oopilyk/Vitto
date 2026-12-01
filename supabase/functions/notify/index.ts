@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import {
+  COMPANION_EVENT_TYPES,
   DAY,
   buildPetContext,
   inQuietHours,
@@ -99,7 +100,7 @@ const withCurrentOffset = (life: LifeContext, utcOffsetMinutes: number): LifeCon
 /** Types that mean the person did something today, for the streak re-check. */
 const LOGGING_EVENTS = new Set([
   'MEAL_LOGGED', 'HEALTHY_MEAL_LOGGED', 'WORKOUT_COMPLETED', 'STEPS_LOGGED',
-  'STEP_GOAL_REACHED', 'BRAIN_GAME_PLAYED', 'SLEEP_GOAL_REACHED', 'POOR_SLEEP', 'LEVEL_UP',
+  'STEP_GOAL_REACHED', 'SLEEP_GOAL_REACHED', 'POOR_SLEEP', 'LEVEL_UP',
 ]);
 
 // deno-lint-ignore no-explicit-any
@@ -166,7 +167,8 @@ const consider = async (db: SupabaseClient, candidate: Candidate, now: number): 
 
   if ((proactiveToday.count ?? 0) >= limitsFor(candidate.tier).proactivePerDay) return [];
 
-  const events = (eventRows.data ?? []).map(toEvent);
+  // Rows of a retired type (the mind games' BRAIN_GAME_PLAYED) are never read.
+  const events = (eventRows.data ?? []).filter((row: Row) => (COMPANION_EVENT_TYPES as readonly string[]).includes(row.type)).map(toEvent);
   const memories = (memoryRows.data ?? []).map(toMemory);
   const recentMessages = (messageRows.data ?? []).map(toMessage).reverse();
 

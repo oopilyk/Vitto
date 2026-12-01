@@ -7,26 +7,24 @@ import { t } from '../i18n';
  * `pets.mood` carries a CHECK constraint, and a value outside it fails the whole
  * pet save rather than being dropped as an unknown column.
  */
-export type PetAilment = 'dying' | 'starving' | 'exhausted' | 'sad' | 'foggy';
+export type PetAilment = 'dying' | 'starving' | 'exhausted' | 'sad';
 
 export const AILMENT_THRESHOLDS = {
   dying: 15, // health    <=
   starving: 20, // nutrition <=
   exhausted: 20, // energy    <=
   sad: 25, // happiness <=
-  foggy: 10, // mind      <=
 } as const;
 
 /** Worst first. The sprite shows exactly one; overlays show at most two. */
-export const AILMENT_PRECEDENCE = ['dying', 'starving', 'exhausted', 'sad', 'foggy'] as const;
+export const AILMENT_PRECEDENCE = ['dying', 'starving', 'exhausted', 'sad'] as const;
 
 /** Which stat each ailment reads. Keeps the threshold table and the check in one place. */
-const AILMENT_STAT: Record<PetAilment, keyof Pick<PetState, 'health' | 'nutrition' | 'energy' | 'happiness' | 'mind'>> = {
+const AILMENT_STAT: Record<PetAilment, keyof Pick<PetState, 'health' | 'nutrition' | 'energy' | 'happiness'>> = {
   dying: 'health',
   starving: 'nutrition',
   exhausted: 'energy',
   sad: 'happiness',
-  foggy: 'mind',
 };
 
 /** Three particle systems at once is noise, not information. */
@@ -39,7 +37,7 @@ export interface PetCondition {
   primary: PetAilment | null;
   /** The worst two, primary included; `dying` suppresses all of them. */
   overlays: PetAilment[];
-  /** 0 = perfect, 1 = flatlined. Mind is excluded: it is a look, not a vital. */
+  /** 0 = perfect, 1 = flatlined. */
   severity: number;
 }
 
@@ -67,7 +65,6 @@ export const AILMENT_MESSAGE: Record<PetAilment, (name: string, advice?: Ailment
   // Vitality: only moving lifts it, so moving is the ask, Apple Health or not.
   exhausted: () => t("I'm running on empty. Take me for a walk or a workout?"),
   sad: () => t('I feel lonely. Spend some time with me?'),
-  foggy: () => t("My head's all foggy. Mind Gym?"),
 };
 
 /** Comfortably clear of every threshold, and above THRIVING_NEED. */
@@ -98,11 +95,6 @@ export const applyForcedAilment = (pet: PetState, status: ForcedPetStatus | null
     const stat = AILMENT_STAT[candidate];
     if (candidate === status) {
       forced[stat] = AILMENT_THRESHOLDS[candidate];
-    } else if (stat === 'mind') {
-      // Mind is also what decides the scholar build, so clearing `foggy` only
-      // lifts it past the threshold. Jumping it to the clear value turned any
-      // evolved pet into a scholar the moment another ailment was forced.
-      forced.mind = Math.max(pet.mind, AILMENT_THRESHOLDS.foggy + 1);
     } else {
       // 'healthy' matches no ailment, so every stat lands on the clear value --
       // which is the whole definition of a well pet, not a special case.

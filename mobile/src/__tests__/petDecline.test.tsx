@@ -8,7 +8,6 @@ const petWith = (overrides: Partial<PetState>): PetState => ({
   energy: 90,
   nutrition: 90,
   happiness: 90,
-  mind: 90,
   ...overrides,
 });
 

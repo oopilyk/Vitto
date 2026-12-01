@@ -70,34 +70,6 @@ describe('backdropSize', () => {
     expect(backdropSize(0, 0.75)).toEqual({ width: 0, height: 0, left: 0, bottom: 0 });
   });
 
-  it('fills the stage top to bottom when asked, cropping the sides instead', () => {
-    // A 3:4 image on a 393x852 phone: fitting the width leaves a quarter of the
-    // screen as bare colour, so `fill` scales it until the height reaches 852.
-    const fitted = backdropSize(393, 0.75, { containerHeight: 852 });
-    expect(fitted.height).toBeLessThan(852);
-
-    const filled = backdropSize(393, 0.75, { containerHeight: 852, fill: true });
-    expect(filled.height).toBeCloseTo(852, 5);
-    expect(filled.width).toBeCloseTo(639, 0);
-    // Centred, so the crop is split evenly between the two sides.
-    expect(filled.left).toBeCloseTo((393 - filled.width) / 2, 5);
-    expect(filled.left).toBeLessThan(0);
-  });
-
-  it('never draws the art narrower than the stage, even when filling a short container', () => {
-    // A short, wide container: the width fit already covers its height, so the
-    // overscan drops to 1x — the art is exactly the stage's width and no less.
-    // (It used to stay at 1.2x here, which on a tablet cropped the sides and
-    // pushed a fifth of the art off the top for nothing.)
-    const filled = backdropSize(393, 0.75, { containerHeight: 100, fill: true });
-    expect(filled.width).toBe(393);
-    expect(filled.width).toBe(backdropSize(393, 0.75, { containerHeight: 100 }).width);
-  });
-
-  it('ignores a missing container height rather than collapsing', () => {
-    expect(backdropSize(393, 0.75, { fill: true })).toEqual(backdropSize(393, 0.75));
-  });
-
   it('raises the art by a share of its own height when lifted', () => {
     const plain = backdropSize(393, 0.75);
     const lifted = backdropSize(393, 0.75, { lift: 0.07 });
@@ -123,12 +95,6 @@ describe('backdropSize', () => {
   it('treats a missing or unusable lift as no lift', () => {
     expect(backdropSize(393, 0.75).bottom).toBe(0);
     expect(backdropSize(393, 0.75, { lift: Number.NaN }).bottom).toBe(0);
-  });
-
-  it('lifts and fills together, since a filled scene can still be misaligned', () => {
-    const both = backdropSize(393, 0.75, { containerHeight: 852, fill: true, lift: 0.05 });
-    expect(both.height).toBeCloseTo(852, 5);
-    expect(both.bottom).toBeCloseTo(852 * 0.05, 5);
   });
 });
 

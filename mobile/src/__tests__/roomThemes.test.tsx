@@ -5,8 +5,6 @@ import { ChooseCompanionScreen } from '../screens/ChooseCompanionScreen';
 import { kitchenEnvironment } from '../petWorld/KitchenEnvironment';
 import { mainEnvironment } from '../petWorld/MainEnvironment';
 import { gymEnvironment } from '../petWorld/GymEnvironment';
-import { studyEnvironment } from '../petWorld/StudyEnvironment';
-import { outsideEnvironment } from '../petWorld/OutsideEnvironment';
 
 describe('room art', () => {
   const art = (dressing: { background: unknown }) => (dressing.background as { props: { source: unknown } }).props.source;
@@ -14,8 +12,6 @@ describe('room art', () => {
     (theme: RoomTheme) => mainEnvironment({ theme }),
     (theme: RoomTheme) => kitchenEnvironment({ onChooseFood: () => {}, theme }),
     (theme: RoomTheme) => gymEnvironment({ onStartWorkout: () => {}, theme }),
-    (theme: RoomTheme) => studyEnvironment({ onTrainMind: () => {}, theme }),
-    (theme: RoomTheme) => outsideEnvironment({ onLogRun: () => {}, theme }),
   ];
 
   it('draws every room from its own art under every theme', () => {
@@ -34,13 +30,11 @@ describe('room art', () => {
 
   it('zooms the close-up rooms out, and leaves the living rooms and other themes alone', () => {
     const props = (dressing: { background: unknown }) =>
-      (dressing.background as { props: { maxScale?: number; fill?: boolean } }).props;
+      (dressing.background as { props: { maxScale?: number } }).props;
     for (const room of rooms.slice(1)) {
       for (const theme of ['elf', 'reef', 'mountain', 'desert', 'cyber'] as RoomTheme[]) expect(props(room(theme)).maxScale).toBe(1);
       for (const theme of ['space', 'cloud', 'candy'] as RoomTheme[]) expect(props(room(theme)).maxScale).toBeUndefined();
     }
-    expect(props(rooms[4]('elf')).fill).toBe(false);
-    expect(props(rooms[4]('space')).fill).toBe(true);
     expect(props(rooms[0]('elf')).maxScale).toBeUndefined();
   });
 

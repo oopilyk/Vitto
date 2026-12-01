@@ -9,7 +9,7 @@ const strings = (tree: renderer.ReactTestRenderer) =>
 
 const pet = (over: Partial<PetState> = {}): PetState => ({
   ...createPet('u', 'Blue', 'dog', 'bear'),
-  level: 6, endurance: 30, strength: 20, mind: 20,
+  level: 6, endurance: 30, strength: 20,
   ...over,
 });
 
@@ -25,8 +25,8 @@ describe('EvolutionCard', () => {
   it('teases every evolution as a locked silhouette until it is earned, and says what is left', () => {
     const tree = render(pet());
     const frames = tree.root.findAllByType(SpriteFrame);
-    // The base look, then the three evolutions.
-    expect(frames).toHaveLength(4);
+    // The base look, then the two evolutions.
+    expect(frames).toHaveLength(3);
     expect(frames[0]!.props.tintColor).toBeFalsy();
     for (const frame of frames.slice(1)) expect(frame.props.tintColor).toBeTruthy();
     const all = strings(tree);
@@ -49,7 +49,7 @@ describe('EvolutionCard', () => {
   it('shows an earned form in colour', () => {
     const tree = render(pet({ level: 16, endurance: 80, evolvedBuild: 'runner', earnedBuilds: ['runner'] }));
     const frames = tree.root.findAllByType(SpriteFrame);
-    // Base and runner in colour; lifter and scholar still silhouettes.
+    // Base and runner in colour; lifter still a silhouette.
     expect(frames.filter((frame) => !frame.props.tintColor)).toHaveLength(2);
     expect(strings(tree)).toContain('Wearing');
     tree.unmount();
@@ -68,7 +68,6 @@ describe('EvolutionCard', () => {
     // The worn form is not a button, and locked ones are not either.
     expect(wear('Runner')).toHaveLength(0);
     expect(wear('Lifter')).toHaveLength(0);
-    expect(wear('Scholar')).toHaveLength(0);
     tree.unmount();
   });
 

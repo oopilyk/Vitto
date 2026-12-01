@@ -61,7 +61,7 @@ describe('mood', () => {
   });
 
   it('owns its hunger as its own feeling and says why', () => {
-    const hungry = computeMood({ traits, lastInteractionAt: NOW, life: { ...life(), needs: { nutrition: 10, energy: 70, happiness: 70, mind: 70 } } }, [], NOW);
+    const hungry = computeMood({ traits, lastInteractionAt: NOW, life: { ...life(), needs: { nutrition: 10, energy: 70, happiness: 70 } } }, [], NOW);
     expect(hungry.mood).toBe('hungry');
     expect(hungry.reason).toContain('tummy');
   });

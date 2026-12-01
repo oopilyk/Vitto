@@ -19,7 +19,6 @@ const healthyPet = (overrides: Partial<PetState> = {}): PetState => ({
   nutrition: 90,
   energy: 90,
   happiness: 90,
-  mind: 90,
   ...overrides,
 });
 
@@ -38,7 +37,6 @@ describe('assessCondition', () => {
       ['starving', 'nutrition'],
       ['exhausted', 'energy'],
       ['sad', 'happiness'],
-      ['foggy', 'mind'],
     ];
 
     it.each(cases)('%s triggers at or below its threshold and not above', (ailment, stat) => {
@@ -51,9 +49,9 @@ describe('assessCondition', () => {
   });
 
   it('orders ailments worst first and picks a single primary for the sprite', () => {
-    const pet = healthyPet({ happiness: 10, nutrition: 10, mind: 5 });
+    const pet = healthyPet({ happiness: 10, nutrition: 10 });
     const condition = assessCondition(pet);
-    expect(condition.ailments).toEqual(['starving', 'sad', 'foggy']);
+    expect(condition.ailments).toEqual(['starving', 'sad']);
     expect(condition.primary).toBe('starving');
   });
 
@@ -64,7 +62,7 @@ describe('assessCondition', () => {
   });
 
   it('suppresses every overlay while dying', () => {
-    const pet = healthyPet({ health: 1, nutrition: 0, energy: 0, happiness: 0, mind: 0 });
+    const pet = healthyPet({ health: 1, nutrition: 0, energy: 0, happiness: 0 });
     const condition = assessCondition(pet);
     expect(condition.ailments).toEqual(AILMENT_PRECEDENCE.slice());
     expect(condition.primary).toBe('dying');
@@ -72,9 +70,9 @@ describe('assessCondition', () => {
   });
 
   it('caps overlays at two even when everything is wrong', () => {
-    const pet = healthyPet({ nutrition: 0, energy: 0, happiness: 0, mind: 0 });
+    const pet = healthyPet({ nutrition: 0, energy: 0, happiness: 0 });
     const condition = assessCondition(pet);
-    expect(condition.ailments).toEqual(['starving', 'exhausted', 'sad', 'foggy']);
+    expect(condition.ailments).toEqual(['starving', 'exhausted', 'sad']);
     expect(condition.primary).toBe('starving');
     expect(condition.overlays).toEqual(['starving', 'exhausted']);
   });
@@ -86,19 +84,8 @@ describe('assessCondition', () => {
     expect(condition.overlays).toEqual(['starving']);
   });
 
-  it('keeps `foggy` last so a fresh pet with a seeded mind of 20 is not headline news', () => {
-    const fresh = createPet('user-1', 'Miso');
-    // Mind starts at 20 and only rises via the Mind Gym, so foggy arrives early.
-    const foggyOnly = assessCondition({ ...fresh, mind: 5 });
-    expect(foggyOnly.primary).toBe('foggy');
-    // ...but anything else wrong takes the sprite away from it.
-    const alsoSad = assessCondition({ ...fresh, mind: 5, happiness: 10 });
-    expect(alsoSad.primary).toBe('sad');
-    expect(alsoSad.overlays).toEqual(['sad', 'foggy']);
-  });
-
-  it('scores severity from the worst vital, ignoring mind', () => {
-    expect(assessCondition(healthyPet({ mind: 0 })).severity).toBeCloseTo(0.1);
+  it('scores severity from the worst vital', () => {
+    expect(assessCondition(healthyPet({ })).severity).toBeCloseTo(0.1);
     expect(assessCondition(healthyPet({ energy: 25 })).severity).toBeCloseTo(0.75);
     expect(assessCondition(healthyPet({ health: 0, nutrition: 0, energy: 0, happiness: 0 })).severity).toBe(1);
   });
@@ -163,7 +150,7 @@ describe('AILMENT_MESSAGE asks only for what the app can accept', () => {
   });
 
   it('names an action the user can take for every other ailment too', () => {
-    const actions = { dying: 'look after me', starving: 'Feed me', sad: 'Spend some time', foggy: 'Mind Gym' };
+    const actions = { dying: 'look after me', starving: 'Feed me', sad: 'Spend some time' };
     for (const [ailment, action] of Object.entries(actions)) {
       expect(AILMENT_MESSAGE[ailment as keyof typeof actions]('Blue')).toContain(action);
     }
@@ -171,7 +158,7 @@ describe('AILMENT_MESSAGE asks only for what the app can accept', () => {
 });
 
 describe('applyForcedAilment', () => {
-  const evolved = (): PetState => ({ ...createPet('u', 'Blue', 'dog', 'bear'), level: 14, endurance: 30, strength: 30, mind: 30 });
+  const evolved = (): PetState => ({ ...createPet('u', 'Blue', 'dog', 'bear'), level: 14, endurance: 30, strength: 30 });
 
   it('lands on exactly the forced ailment', () => {
     for (const ailment of AILMENT_PRECEDENCE) {
@@ -179,21 +166,18 @@ describe('applyForcedAilment', () => {
     }
   });
 
-  it('does not turn a pet into a scholar by clearing foggy', () => {
-    // Mind decides the scholar build; clearing it to 70 used to flip any evolved
-    // pet to scholar whenever some other ailment was forced.
+  it('keeps a previewed form whatever ailment is forced after it', () => {
     const runner = applyForcedForm(evolved(), 'runner');
     for (const ailment of ['exhausted', 'starving', 'sad', 'dying', 'healthy'] as const) {
       expect(getPetBuild(applyForcedAilment(runner, ailment))).toBe('runner');
     }
   });
 
-  it('keeps a forced foggy when a form is previewed first', () => {
-    // App applies the form, then the ailment; foggy is low mind, which the form
-    // would otherwise overwrite.
+  it('keeps a forced ailment when a form is previewed first', () => {
+    // App applies the form, then the ailment: the form must not undo it.
     for (const form of ['runner', 'lifter'] as const) {
-      const pet = applyForcedAilment(applyForcedForm(evolved(), form), 'foggy');
-      expect(assessCondition(pet).primary).toBe('foggy');
+      const pet = applyForcedAilment(applyForcedForm(evolved(), form), 'sad');
+      expect(assessCondition(pet).primary).toBe('sad');
       expect(getPetBuild(pet)).toBe(form);
     }
   });

@@ -1,11 +1,11 @@
 import type { PersonalityDials } from './companion/types';
-import type { HealthEvent } from './domain/health';
+import { isHealthEventType, type HealthEvent } from './domain/health';
 import type { WorkoutTemplate } from './domain/workoutTemplates';
 import { parseSchedule, type TrainingSchedule } from './domain/trainingSchedule';
-import { chargeOf, isPetVoice, type EvolvedBuild, type PetBreed, type PetState } from './domain/pet';
+import { chargeOf, evolvedBuildOf, isPetVoice, type EvolvedBuild, type PetBreed, type PetState } from './domain/pet';
 import { isRoomTheme, type RoomTheme } from './domain/roomThemes';
 import { sanitizeMeals } from './domain/hunger';
-import { withSurveyDefaults, type BodyProfile, type FocusArea } from './domain/macroTargets';
+import { focusAreasOf, withSurveyDefaults, type BodyProfile } from './domain/macroTargets';
 import { birthYearToSave, withCurrentAge } from './domain/ageGate';
 import {
   normalizeInviteCode,
@@ -17,7 +17,7 @@ import {
 import { requireSupabase } from './config';
 import { t } from './i18n';
 
-type PetRow = Omit<PetState, 'voice' | 'userId' | 'lastEventAt' | 'pushingStrength' | 'pullingStrength' | 'legStrength' | 'mind' | 'adoptedAt' | 'personality' | 'evolvedBuild' | 'earnedBuilds' | 'chosenBuild' | 'showBase' | 'ownedBreeds' | 'roomTheme' | 'ownedRoomThemes' | 'coins' | 'mindSessions' | 'careAreas' | 'recentMeals' | 'charge'> & { user_id: string; last_event_at: string | null; pushing_strength: number; pulling_strength: number; leg_strength: number; mind: number | null; adopted_at: string | null; created_at: string | null; personality: string | null; persona: string | null; personality_dials: PersonalityDials | null; care_areas?: FocusArea[] | null; recent_meals?: unknown; charge?: number | null; evolved_build?: EvolvedBuild | null; earned_builds?: EvolvedBuild[] | null; chosen_build?: EvolvedBuild | null; show_base?: boolean | null; owned_breeds?: PetBreed[] | null; room_theme?: string | null; owned_room_themes?: string[] | null; coins?: number | null; mind_sessions?: number | null; voice?: string | null };
+type PetRow = Omit<PetState, 'voice' | 'userId' | 'lastEventAt' | 'pushingStrength' | 'pullingStrength' | 'legStrength' | 'adoptedAt' | 'personality' | 'evolvedBuild' | 'earnedBuilds' | 'chosenBuild' | 'showBase' | 'ownedBreeds' | 'roomTheme' | 'ownedRoomThemes' | 'coins' | 'careAreas' | 'recentMeals' | 'charge'> & { user_id: string; last_event_at: string | null; pushing_strength: number; pulling_strength: number; leg_strength: number; adopted_at: string | null; created_at: string | null; personality: string | null; persona: string | null; personality_dials: PersonalityDials | null; care_areas?: string[] | null; recent_meals?: unknown; charge?: number | null; evolved_build?: string | null; earned_builds?: string[] | null; chosen_build?: string | null; show_base?: boolean | null; owned_breeds?: PetBreed[] | null; room_theme?: string | null; owned_room_themes?: string[] | null; coins?: number | null; voice?: string | null };
 type HealthEventRow = HealthEvent & { user_id: string; occurred_at: string };
 type PetMemberRow = { user_id: string; role: PetMember['role']; joined_at: string; left_at: string | null; display_name: string | null; username?: string | null };
 type PetInviteRow = { id: string; pet_id: string; code: string; created_at: string; expires_at: string; redeemed_at: string | null; revoked_at: string | null };
@@ -163,7 +163,6 @@ const petPayload = (pet: PetState) =>
     leg_strength: pet.legStrength,
     endurance: pet.endurance,
     recovery: pet.recovery,
-    mind: pet.mind,
     mood: pet.mood,
     personality: pet.personality ?? null,
     persona: pet.persona ?? null,
@@ -188,7 +187,6 @@ const petPayload = (pet: PetState) =>
     // No `owned_breeds` either: only switch_pet_breed adds to it.
     // No `room_theme` or `owned_room_themes`: only switch_pet_room_theme changes them.
     // No `coins`: the server keeps them (pets_coins_and_breed), whatever is sent.
-    mind_sessions: pet.mindSessions ?? 0,
     adopted_at: pet.adoptedAt,
     last_event_at: pet.lastEventAt ?? null,
   });
@@ -226,7 +224,7 @@ export class SupabaseRepository {
       goalPace: data.goal_pace ?? undefined,
       trainingDaysPerWeek: data.training_days_per_week ?? undefined,
       trainingStyle: data.training_style ?? undefined,
-      focusAreas: Array.isArray(data.focus_areas) ? data.focus_areas : undefined,
+      focusAreas: focusAreasOf(data.focus_areas),
       screenTimeBudgetMinutes: data.screen_time_budget_minutes ?? undefined,
       displayName: usableDisplayName(data.display_name),
       // Read-only on this screen: the Friends flow owns writing it.
@@ -311,7 +309,7 @@ export class SupabaseRepository {
   }
 
   private static toPetState(row: PetRow): PetState {
-    return { ...row, userId: row.user_id, lastEventAt: row.last_event_at ?? undefined, pushingStrength: row.pushing_strength, pullingStrength: row.pulling_strength, legStrength: row.leg_strength, mind: row.mind ?? 20, breed: row.breed ?? undefined, personality: (row.personality as PetState['personality']) ?? undefined, persona: row.persona ?? undefined, dials: row.personality_dials ?? undefined, voice: isPetVoice(row.voice) ? row.voice : undefined, careAreas: row.care_areas?.length ? row.care_areas : undefined, recentMeals: sanitizeMeals(row.recent_meals), charge: row.charge ?? undefined, evolvedBuild: row.evolved_build ?? undefined, earnedBuilds: row.earned_builds ?? undefined, chosenBuild: row.chosen_build ?? undefined, showBase: row.show_base || undefined, ownedBreeds: row.owned_breeds ?? undefined, roomTheme: isRoomTheme(row.room_theme) ? row.room_theme : undefined, ownedRoomThemes: row.owned_room_themes?.filter(isRoomTheme), coins: row.coins ?? 0, mindSessions: row.mind_sessions ?? 0, adoptedAt: resolveAdoptedAt(row.adopted_at, row.created_at), version: row.version ?? 0 };
+    return { ...row, userId: row.user_id, lastEventAt: row.last_event_at ?? undefined, pushingStrength: row.pushing_strength, pullingStrength: row.pulling_strength, legStrength: row.leg_strength, breed: row.breed ?? undefined, personality: (row.personality as PetState['personality']) ?? undefined, persona: row.persona ?? undefined, dials: row.personality_dials ?? undefined, voice: isPetVoice(row.voice) ? row.voice : undefined, careAreas: focusAreasOf(row.care_areas), recentMeals: sanitizeMeals(row.recent_meals), charge: row.charge ?? undefined, evolvedBuild: evolvedBuildOf(row.evolved_build), earnedBuilds: row.earned_builds?.map(evolvedBuildOf).filter((build): build is EvolvedBuild => Boolean(build)), chosenBuild: evolvedBuildOf(row.chosen_build), showBase: row.show_base || undefined, ownedBreeds: row.owned_breeds ?? undefined, roomTheme: isRoomTheme(row.room_theme) ? row.room_theme : undefined, ownedRoomThemes: row.owned_room_themes?.filter(isRoomTheme), coins: row.coins ?? 0, adoptedAt: resolveAdoptedAt(row.adopted_at, row.created_at), version: row.version ?? 0 };
   }
 
   /**
@@ -440,6 +438,8 @@ export class SupabaseRepository {
     const { data, error } = await client
       .from('health_events')
       .select('*')
+      // The retired mind games' sessions: left in the table, never loaded.
+      .neq('type', 'BRAIN_TRAINING')
       .order('occurred_at', { ascending: false })
       .limit(2000);
     if (error) throw error;
@@ -447,11 +447,13 @@ export class SupabaseRepository {
     // an owner, so re-saving one (the day's step row, updated on every sync)
     // sent no user_id and row-level security refused it: steps froze at the
     // count from before the app was last opened.
-    return (data as HealthEventRow[]).map(({ user_id: userId, occurred_at: occurredAt, ...event }) => ({
-      ...event,
-      userId,
-      occurredAt,
-    }));
+    return (data as HealthEventRow[])
+      .filter((row) => isHealthEventType(row.type))
+      .map(({ user_id: userId, occurred_at: occurredAt, ...event }) => ({
+        ...event,
+        userId,
+        occurredAt,
+      }));
   }
 
   /**
@@ -654,7 +656,7 @@ export class SupabaseRepository {
       .order('occurred_at', { ascending: false })
       .limit(limit);
     if (error) throw error;
-    return ((data ?? []) as CareLogRow[]).map(toCareLogEntry);
+    return ((data ?? []) as CareLogRow[]).filter((row) => isHealthEventType(row.type)).map(toCareLogEntry);
   }
 
   /** Best effort: callers must not let a failure here block the care moment. */

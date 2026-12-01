@@ -5,7 +5,6 @@ import { DashboardScreen } from '../screens/DashboardScreen';
 import { IDLE_STATE } from '../petWorld/types';
 import type { UsePetInteractionResult } from '../petWorld/usePetInteraction';
 import { TodayScreen } from '../screens/TodayScreen';
-import { MindGymScreen } from '../screens/MindGymScreen';
 import {
   type BodyProfile,
   DECAY_PERIOD_MS,
@@ -81,32 +80,57 @@ const idleInteraction: UsePetInteractionResult = {
 };
 
 /**
- * Fourteen days of sleep and brain sessions ending yesterday: six short nights with
- * 60% accuracy, eight full nights with 80%, which is a clear signal for `calculateInsights`.
+ * Thirteen days of meals each followed by a workout: six lighter-protein days
+ * (60g) followed by 3,000kg sessions, seven higher-protein days (140g) followed
+ * by 4,000kg ones, which is a clear signal for `calculateInsights`.
  */
-const sleepMindEvents = (): HealthEvent[] => {
+const proteinVolumeEvents = (): HealthEvent[] => {
   const events: HealthEvent[] = [];
-  for (let daysAgo = 14; daysAgo >= 1; daysAgo -= 1) {
+  const keyFor = (daysAgo: number) => {
     const date = new Date();
     date.setDate(date.getDate() - daysAgo);
-    const key = toDateKey(date);
-    const isShort = daysAgo > 8;
+    return toDateKey(date);
+  };
+  for (let daysAgo = 14; daysAgo >= 2; daysAgo -= 1) {
+    const mealKey = keyFor(daysAgo);
+    const workoutKey = keyFor(daysAgo - 1);
+    const lighter = daysAgo > 8;
+    const proteinGrams = lighter ? 60 : 140;
     events.push(
       {
-        id: `sleep-${key}`,
+        id: `meal-${mealKey}`,
         userId: 'user-1',
-        occurredAt: `${key}T07:00:00`,
-        type: 'SLEEP',
-        source: 'healthkit',
-        metadata: { asleepMinutes: isShort ? 300 : 480, night: key },
+        occurredAt: `${mealKey}T13:00:00`,
+        type: 'MEAL',
+        source: 'manual',
+        metadata: {
+          protein: true,
+          vegetables: false,
+          fruit: false,
+          wholeGrains: false,
+          fiber: false,
+          treats: false,
+          analysis: {
+            grade: 'B',
+            summary: 'A plate.',
+            confidence: 0.9,
+            detectedFoods: [],
+            macros: { calories: 0, proteinGrams, carbsGrams: 40, fatGrams: 10 },
+            nutrients: { protein: true, vegetables: false, fruit: false, wholeGrains: false, fiber: false, treats: false },
+          },
+        },
       },
       {
-        id: `mind-${key}`,
+        id: `workout-${workoutKey}`,
         userId: 'user-1',
-        occurredAt: `${key}T12:00:00`,
-        type: 'BRAIN_TRAINING',
+        occurredAt: `${workoutKey}T18:00:00`,
+        type: 'WORKOUT',
         source: 'manual',
-        metadata: { game: 'math', correct: isShort ? 12 : 16, total: 20, durationSeconds: 60, score: 50 },
+        metadata: {
+          workoutType: 'strength',
+          durationMinutes: 45,
+          stats: { durationMinutes: 45, exerciseCount: 3, completedSets: 9, totalReps: 72, totalVolume: lighter ? 3000 : 4000, muscleGroups: ['chest'] },
+        },
       },
     );
   }
@@ -184,7 +208,6 @@ describe('screens render', () => {
         profile={profile}
         stepGoal={10000}
         onStepGoalChange={() => {}}
-        onTrainMind={() => {}}
         onOpenProfile={() => {}}
         onClose={() => {}}
         onConnectHealth={() => connected.push(1)}
@@ -206,7 +229,7 @@ describe('screens render', () => {
     act(() => {
       tree = renderer.create(
         <TodayScreen pet={pet} events={[mealEvent]} profile={profile} stepGoal={10000} onStepGoalChange={() => {}}
-          onTrainMind={() => {}} onOpenProfile={() => {}} onClose={() => {}} />,
+          onOpenProfile={() => {}} onClose={() => {}} />,
       );
     });
     const { Text } = require('react-native');
@@ -219,13 +242,49 @@ describe('screens render', () => {
     tree.unmount();
   });
 
+  it('shows last night\u2019s sleep, and only offers the card when there is sleep or Health to connect', () => {
+    const { Text } = require('react-native');
+    const today = new Date();
+    const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const lastNight = { id: 's1', userId: 'u', occurredAt: today.toISOString(), type: 'SLEEP', source: 'healthkit', metadata: { asleepMinutes: 450, night: key, xpAwarded: 16 } } as any;
+    const textsOf = (tree: renderer.ReactTestRenderer) => tree.root.findAllByType(Text).map((node: any) => [node.props.children].flat().join(''));
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <TodayScreen pet={pet} events={[lastNight]} profile={profile} stepGoal={10000} onStepGoalChange={() => {}}
+          onOpenProfile={() => {}} onClose={() => {}} />,
+      );
+    });
+    expect(textsOf(tree)).toEqual(expect.arrayContaining(['SLEEP', '7h 30m last night']));
+    expect(textsOf(tree).some((line) => line.startsWith('7h 30m a night this week'))).toBe(true);
+    tree.unmount();
+    // No sleep and no Health to connect (web, Android): nothing to show.
+    act(() => {
+      tree = renderer.create(
+        <TodayScreen pet={pet} events={[]} profile={profile} stepGoal={10000} onStepGoalChange={() => {}}
+          onOpenProfile={() => {}} onClose={() => {}} />,
+      );
+    });
+    expect(textsOf(tree)).not.toContain('SLEEP');
+    tree.unmount();
+    // Health not connected yet: the card says what it would do, with the button.
+    act(() => {
+      tree = renderer.create(
+        <TodayScreen pet={pet} events={[]} profile={profile} stepGoal={10000} onStepGoalChange={() => {}}
+          onOpenProfile={() => {}} onClose={() => {}} onConnectHealth={() => {}} />,
+      );
+    });
+    expect(textsOf(tree)).toContain('No sleep from last night yet');
+    tree.unmount();
+  });
+
   it('offers "Sync steps" once Apple Health is connected, and says what the sync found', async () => {
     const onSyncSteps = jest.fn(async () => 'Synced: 6,400 steps from Apple Health.');
     let tree!: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(
         <TodayScreen pet={pet} events={[]} profile={profile} stepGoal={10000} onStepGoalChange={() => {}}
-          onTrainMind={() => {}} onOpenProfile={() => {}} onClose={() => {}} onSyncSteps={onSyncSteps} />,
+          onOpenProfile={() => {}} onClose={() => {}} onSyncSteps={onSyncSteps} />,
       );
     });
     const { Text } = require('react-native');
@@ -278,7 +337,6 @@ describe('screens render', () => {
         profile={profile}
         stepGoal={10000}
         onStepGoalChange={() => {}}
-        onTrainMind={() => {}}
         onOpenProfile={() => {}}
         onClose={() => {}}
       />,
@@ -299,13 +357,11 @@ describe('screens render', () => {
     act(() => {
       tree = renderer.create(
         <DashboardScreen
-          pet={{ ...pet, nutrition: 8, happiness: 8, mind: 4, energy: 80, health: 60 }}
+          pet={{ ...pet, nutrition: 8, happiness: 8, energy: 80, health: 60 }}
           events={[]}
           reaction={null}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {}}
@@ -315,10 +371,7 @@ describe('screens render', () => {
     });
     const rendered = JSON.stringify(tree.toJSON());
     // Nutrition is the lowest need here, so the pet's line is the starving one.
-    // Matched case-insensitively: this pet's mind is 4, so it is foggy too and
-    // mumbles even its own complaint ("i'm uh… so hungry. feed me?").
     expect(rendered).toMatch(/feed me/i);
-    expect(rendered).toContain('uh…');
     // No chip tray any more.
     const { StyleSheet: RNStyleSheet } = require('react-native');
     const tray = tree.root.findAll((node: any) => {
@@ -337,14 +390,12 @@ describe('screens render', () => {
     act(() => {
       tree = renderer.create(
         <DashboardScreen
-          pet={{ ...pet, nutrition: 8, happiness: 45, mind: 45, energy: 45, health: 60 }}
+          pet={{ ...pet, nutrition: 8, happiness: 45, energy: 45, health: 60 }}
           events={[]}
           reaction={null}
           careToast={{ headline: '1,240 steps logged', detail: '+3 vitality · +8 XP' }}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {}}
@@ -386,8 +437,6 @@ describe('screens render', () => {
           reaction={null}
           onLogMeal={() => pressed.push('meal')}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {}}
@@ -409,13 +458,10 @@ describe('screens render', () => {
     expect(haptics.selectionAsync).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(tree.toJSON())).toContain('KITCHEN');
 
-    act(() => findButton('Go to the study')!.props.onPress());
-    const inStudy = JSON.stringify(tree.toJSON());
-    expect(inStudy).toContain('STUDY');
-    expect(inStudy).not.toContain('KITCHEN');
-
-    act(() => findButton('Go outdoors')!.props.onPress());
-    expect(JSON.stringify(tree.toJSON())).toContain('OUTDOORS');
+    act(() => findButton('Go to the gym')!.props.onPress());
+    const inGym = JSON.stringify(tree.toJSON());
+    expect(inGym).toContain('GYM');
+    expect(inGym).not.toContain('KITCHEN');
     tree.unmount();
   });
 
@@ -437,8 +483,6 @@ describe('screens render', () => {
             onSelectPet={(id: string) => selected.push(id)}
             onLogMeal={() => {}}
             onLogWorkout={() => {}}
-            onLogRun={() => {}}
-            onTrainMind={() => {}}
             onOpenProfile={() => {}}
             onOpenStats={() => {}}
             onOpenToday={() => {}}
@@ -478,8 +522,6 @@ describe('screens render', () => {
           onSelectPet={() => {}}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {}}
@@ -548,7 +590,7 @@ describe('screens render', () => {
     tree.unmount();
   });
 
-  it('opens Outdoors\' "Log a run" on the runs-and-rides list, and one tap picks it', async () => {
+  it('opens the cardio picker on the runs-and-rides list, and one tap picks it', async () => {
     const { WorkoutScreen } = require('../screens/WorkoutScreen');
     const { Text } = require('react-native');
     const logged: any[] = [];
@@ -1024,8 +1066,6 @@ describe('screens render', () => {
             trophies={trophies as any}
             onLogMeal={() => {}}
             onLogWorkout={() => {}}
-            onLogRun={() => {}}
-            onTrainMind={() => {}}
             onOpenProfile={() => {}}
             onOpenStats={() => {}}
             onOpenToday={() => {}}
@@ -1083,8 +1123,6 @@ describe('screens render', () => {
           reaction={{ message: 'Miso loved the variety in that meal.', eventLabel: 'Shared a meal', delta: {}, effects }}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {}}
@@ -1114,8 +1152,6 @@ describe('screens render', () => {
           ]}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {}}
@@ -1142,8 +1178,6 @@ describe('screens render', () => {
           onOpenShop={() => opened.push('shop')}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {}}
@@ -1171,8 +1205,6 @@ describe('screens render', () => {
           todayGoals={labels.map((label, index) => ({ id: (['calories', 'workout', 'steps'] as const)[index]!, label, done: false }))}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {}}
@@ -1220,8 +1252,6 @@ describe('screens render', () => {
           reaction={null}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {}}
@@ -1238,13 +1268,11 @@ describe('screens render', () => {
     act(() => {
       tree = renderer.create(
         <DashboardScreen
-          pet={{ ...pet, nutrition: 45, happiness: 45, mind: 45, energy: 45, health: 60 }}
+          pet={{ ...pet, nutrition: 45, happiness: 45, energy: 45, health: 60 }}
           events={[]}
           reaction={null}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {}}
@@ -1269,7 +1297,6 @@ describe('screens render', () => {
         profile={profile}
         stepGoal={10000}
         onStepGoalChange={() => {}}
-        onTrainMind={() => {}}
         onOpenProfile={() => {}}
         onClose={() => {}}
       />,
@@ -1285,11 +1312,10 @@ describe('screens render', () => {
       tree = renderer.create(
       <TodayScreen
         pet={pet}
-        events={sleepMindEvents()}
+        events={proteinVolumeEvents()}
         profile={profile}
         stepGoal={10000}
         onStepGoalChange={() => {}}
-        onTrainMind={() => {}}
         onOpenProfile={() => {}}
         onClose={() => {}}
       />,
@@ -1297,12 +1323,12 @@ describe('screens render', () => {
     });
     const rendered = JSON.stringify(tree.toJSON());
     expect(rendered).toContain('Miso noticed');
-    expect(rendered).toContain('Your sharper puzzle days seem to follow your longer nights.');
-    expect(rendered).toContain('your mind accuracy averaged 25% lower (14 days: 6 short nights, 8 fuller)');
+    expect(rendered).toContain('Your bigger lifting days seem to follow your higher-protein days.');
+    expect(rendered).toContain('your workout volume averaged 25% lower (13 days: 6 lighter, 7 higher-protein)');
     tree.unmount();
   });
 
-  it('sums genuinely distinct step-activity entries into one Outdoors summary, not one row each', () => {
+  it('sums genuinely distinct step-activity entries into one steps summary, not one row each', () => {
     // Two separate entries for the same day -- e.g. a manually logged walk
     // alongside the HealthKit auto-sync reading -- are real additional
     // activity: the total should add, and still show as one activity line.
@@ -1338,7 +1364,6 @@ describe('screens render', () => {
           profile={profile}
           stepGoal={10000}
           onStepGoalChange={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {
             opened += 1;
           }}
@@ -1383,8 +1408,6 @@ describe('screens render', () => {
           reaction={null}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {
             opened += 1;
           }}
@@ -1426,8 +1449,6 @@ describe('screens render', () => {
           reaction={null}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {
             opened += 1;
@@ -1458,8 +1479,6 @@ describe('screens render', () => {
           reaction={null}
           onLogMeal={() => pressed.push('meal')}
           onLogWorkout={() => pressed.push('workout')}
-          onLogRun={() => pressed.push('steps')}
-          onTrainMind={() => pressed.push('mind')}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {}}
@@ -1478,34 +1497,20 @@ describe('screens render', () => {
     const { ScrollView } = require('react-native');
     expect(tree.root.findAllByType(ScrollView)).toHaveLength(0);
 
-    // Every one of the four is a destination now, the way the Kitchen always
-    // was: the button walks the pet somewhere and the scene there carries the
-    // action. Study was the last one to still fire straight from the row.
-    act(() => findButton('Go to the study')!.props.onPress());
-    expect(pressed).toEqual([]);
-    act(() => findButton('Train mind')!.props.onPress());
-    expect(pressed).toEqual(['mind']);
-    act(() => findButton('Back to the living room')!.props.onPress());
-
+    // Every room is a destination, the way the Kitchen always was: the button
+    // walks the pet somewhere and the scene there carries the action.
     // Gym: walks the pet there, and the scene carries its own "Log workout".
     act(() => findButton('Go to the gym')!.props.onPress());
-    expect(pressed).toEqual(['mind']);
+    expect(pressed).toEqual([]);
     act(() => findButton('Log workout')!.props.onPress());
-    expect(pressed).toEqual(['mind', 'workout']);
-    act(() => findButton('Back to the living room')!.props.onPress());
-
-    // Outdoors: same shape, with "Log a run" as its call to action.
-    act(() => findButton('Go outdoors')!.props.onPress());
-    expect(pressed).toEqual(['mind', 'workout']);
-    act(() => findButton('Log a run')!.props.onPress());
-    expect(pressed).toEqual(['mind', 'workout', 'steps']);
+    expect(pressed).toEqual(['workout']);
     act(() => findButton('Back to the living room')!.props.onPress());
 
     // Feed doesn't call `onLogMeal` directly any more -- the Kitchen button
     // walks the pet into the Kitchen scene, which has its own dedicated
     // "Log meal" button above the pet.
     act(() => findButton('Go to the kitchen')!.props.onPress());
-    expect(pressed).toEqual(['mind', 'workout', 'steps']);
+    expect(pressed).toEqual(['workout']);
     expect(findButton('Log meal')).toBeTruthy();
     // The Kitchen's leading button is now "Living room" (back to the bedroom),
     // and the old "Not right now" text link is gone.
@@ -1513,7 +1518,7 @@ describe('screens render', () => {
     expect(JSON.stringify(tree.toJSON())).not.toContain('Not right now');
 
     act(() => findButton('Log meal')!.props.onPress());
-    expect(pressed).toEqual(['mind', 'workout', 'steps', 'meal']);
+    expect(pressed).toEqual(['workout', 'meal']);
 
     // "Living room" returns to the bedroom, where the leading button is Kitchen again.
     act(() => findButton('Back to the living room')!.props.onPress());
@@ -1535,8 +1540,6 @@ describe('screens render', () => {
           reaction={null}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {}}
@@ -1555,7 +1558,7 @@ describe('screens render', () => {
     const pressable = (label: string) =>
       tree.root.findAllByProps({ accessibilityLabel: label }).find((n: any) => typeof n.props.onPress === 'function');
     const petZ = layerZ(pressable(`Say hi to ${pet.name}`));
-    const controlsZ = layerZ(pressable('Go to the study'));
+    const controlsZ = layerZ(pressable('Go to the gym'));
 
     expect(petZ).toBeGreaterThan(0);
     expect(controlsZ).toBeGreaterThan(petZ);
@@ -1572,8 +1575,6 @@ describe('screens render', () => {
           reaction={null}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {}}
@@ -1609,33 +1610,7 @@ describe('screens render', () => {
     tree.unmount();
   });
 
-  it('runs a maths round from the mind hub', () => {
-    let tree!: renderer.ReactTestRenderer;
-    act(() => {
-      tree = renderer.create(
-        <MindGymScreen pet={pet} onFinish={async () => {}} onClose={() => {}} />,
-      );
-    });
 
-    // Find the pressable whose own subtree renders the game's name. React elements
-    // hold circular fiber references, so match on the rendered text instead.
-    const { Text } = require('react-native');
-    const startMaths = tree.root
-      .findAll((node) => typeof node.props.onPress === 'function')
-      .find((node) =>
-        node.findAllByType(Text).some((label: any) => label.props.children === 'Quick maths'),
-      );
-    expect(startMaths).toBeTruthy();
-
-    act(() => {
-      startMaths!.props.onPress();
-    });
-
-    const round = JSON.stringify(tree.toJSON());
-    expect(round).toContain('left');
-    expect(round).toContain('streak');
-    tree.unmount();
-  });
 });
 
 describe('breed picker', () => {
@@ -1946,7 +1921,6 @@ describe('profile screen', () => {
     expect(flat).toContain('6.21');
     tree.unmount();
   });
-
 });
 
 describe('pet stats screen', () => {
@@ -2026,7 +2000,6 @@ describe('pet stats screen', () => {
     act(() => info('Back to stats').props.onPress());
     expect(tree.root.findAll((node: any) => node.props.testID === 'stat-info-condition')).toHaveLength(0);
     expect(info('About Body')).toBeTruthy();
-    expect(info('About Mind')).toBeTruthy();
     tree.unmount();
   });
 
@@ -2149,11 +2122,10 @@ describe('pet sprite', () => {
     expect(poseFor({ health: 5 })).toBe('faint');
     expect(poseFor({ energy: 8 })).toBe('rest');
     expect(poseFor({ happiness: 12 })).toBe('sad');
-    expect(poseFor({ mind: 3 })).toBe('unwell');
     // Dying outranks everything else that is also true at the time.
-    expect(poseFor({ health: 5, energy: 8, happiness: 12, mind: 3 })).toBe('faint');
+    expect(poseFor({ health: 5, energy: 8, happiness: 12 })).toBe('faint');
     // And an ailment outranks the mood fallback rather than the other way round.
-    expect(animationFor('idle', 'sleepy', assessCondition({ ...pet, mind: 3 }))).toBe('unwell');
+    expect(animationFor('idle', 'sleepy', assessCondition({ ...pet, happiness: 12 }))).toBe('sad');
   });
 
   it('draws no particles over the pet, whatever its mood, only the fading wash while dying', () => {
@@ -2188,9 +2160,9 @@ describe('pet sprite', () => {
     // The pet's own animation carries the mood: no stars, cloud, Zzz or confetti.
     expect(render({ energy: 8, happiness: 12 })).toEqual({ drawn: [], fading: false });
     expect(render({ nutrition: 4 })).toEqual({ drawn: [], fading: false });
-    expect(render({ mind: 3 })).toEqual({ drawn: [], fading: false });
+    expect(render({ })).toEqual({ drawn: [], fading: false });
     expect(render({}, { isCelebrating: true, feedingGrade: 'A' })).toEqual({ drawn: [], fading: false });
-    expect(render({ health: 5, nutrition: 4, energy: 8, happiness: 12, mind: 3 })).toEqual({ drawn: [], fading: true });
+    expect(render({ health: 5, nutrition: 4, energy: 8, happiness: 12 })).toEqual({ drawn: [], fading: true });
   });
 
   it('keeps a fainted pet down instead of standing it back up', () => {
@@ -2345,26 +2317,11 @@ describe('pet sprite', () => {
     expect(reactionLine({ message: 'Yum.', eventLabel: 'Shared a meal', delta: {}, effects }, pet, [])).toContain('That was hot!');
   });
 
-  it('says every line the way this pet would — personality on a well pet, a mumble on a foggy one', () => {
+  it('says every line the way this pet would', () => {
     const { reactionLine } = require('../petWorld/reactionLine');
     const line = { message: 'I explored somewhere new today.', eventLabel: 'Went for a walk', delta: {} };
     expect(reactionLine(line, { ...pet, personality: 'energetic' }, [])).toMatch(/^(Ooh|Yes|Let's go)! I explored somewhere new today!$/);
     expect(reactionLine(line, { ...pet, personality: 'supportive' }, [])).toMatch(/^I explored somewhere new today\. (Proud of you\.|We've got this\.|Nice work\.)$/);
-    // Foggy: mumbled, and no personality flourish on top.
-    const foggy = reactionLine(line, { ...pet, personality: 'competitive', mind: 4 }, []);
-    expect(foggy).not.toMatch(/Beat that|New record|Top that/);
-    // The plaque still mumbles the ailment line itself.
-    const { PetWorldHud } = require('../petWorld/PetWorldHud');
-    const { Text } = require('react-native');
-    let tree!: renderer.ReactTestRenderer;
-    act(() => {
-      tree = renderer.create(
-        <PetWorldHud pet={{ ...pet, personality: 'competitive', mind: 4 }} events={[]} environment="main" formLabel="Level 1"
-          onOpenProfile={() => {}} onOpenStats={() => {}} onOpenToday={() => {}} />,
-      );
-    });
-    expect(tree.root.findAllByType(Text).map((t: any) => String(t.props.children))).toContain("my uh… head's all foggy. mind gym?");
-    tree.unmount();
   });
 
   it('sulks at an owner who has been away, and shows the bond on the meta row', () => {
@@ -2460,9 +2417,8 @@ describe('pet sprite', () => {
   it('evolves every pack animal into the form its training earned, with its own clips', () => {
     const { sheetForPet } = require('../components/petSprites');
     const builds = [
-      ['Runner', { endurance: 90, strength: 10, mind: 10, level: 40 }],
-      ['Lifter', { strength: 80, endurance: 10, mind: 10, level: 16 }],
-      ['Scholar', { mindSessions: 27, endurance: 10, strength: 10, level: 16 }],
+      ['Runner', { endurance: 90, strength: 10, level: 40 }],
+      ['Lifter', { strength: 80, endurance: 10, level: 16 }],
     ] as const;
     for (const [breed, label] of [['tabbyCat', 'Tabby Cat'], ['dino', 'Dino'], ['fox', 'Fox'], ['koala', 'Koala'], ['otter', 'Otter']]) {
       for (const [form, stats] of builds) {
@@ -2507,28 +2463,22 @@ describe('pet sprite', () => {
 
   it('evolves a grown, strength-built bunny onto the lifter sheet', () => {
     const { sheetForPet } = require('../components/petSprites');
-    const lifter = { id: 'p', breed: 'bunny', level: 16, strength: 80, endurance: 10, mind: 10 };
+    const lifter = { id: 'p', breed: 'bunny', level: 16, strength: 80, endurance: 10 };
     expect(sheetForPet(lifter).label).toBe('Bunny · Lifter');
   });
 
   it('evolves a grown axolotl into the form its training earned', () => {
     const { sheetForPet } = require('../components/petSprites');
-    expect(sheetForPet({ id: 'p', breed: 'axolotl', level: 16, strength: 80, endurance: 10, mind: 10 }).label).toBe('Axolotl · Lifter');
-    expect(sheetForPet({ id: 'p', breed: 'axolotl', level: 40, endurance: 90, strength: 10, mind: 10 }).label).toBe('Axolotl · Runner');
-    expect(sheetForPet({ id: 'p', breed: 'axolotl', level: 16, mindSessions: 27, endurance: 10, strength: 10 }).label).toBe('Axolotl · Scholar');
+    expect(sheetForPet({ id: 'p', breed: 'axolotl', level: 16, strength: 80, endurance: 10 }).label).toBe('Axolotl · Lifter');
+    expect(sheetForPet({ id: 'p', breed: 'axolotl', level: 40, endurance: 90, strength: 10 }).label).toBe('Axolotl · Runner');
+    expect(sheetForPet({ id: 'p', breed: 'axolotl', level: 16, endurance: 10, strength: 10 }).label).toBe('Axolotl');
     // Every form, the runner included, draws its own dizzy stars.
-    const runner = sheetForPet({ id: 'p', breed: 'axolotl', level: 40, endurance: 90, strength: 10, mind: 10 });
-  });
-
-  it('evolves a grown, mind-built shiba onto the scholar sheet', () => {
-    const { sheetForPet } = require('../components/petSprites');
-    const scholar = { id: 'p', breed: 'shiba', level: 16, mindSessions: 27, endurance: 10, strength: 10 };
-    expect(sheetForPet(scholar).label).toBe('Shiba · Scholar');
+    const runner = sheetForPet({ id: 'p', breed: 'axolotl', level: 40, endurance: 90, strength: 10 });
   });
 
   it('keeps a baby lifter on its base sheet however it has been trained', () => {
     const { sheetForPet } = require('../components/petSprites');
-    const baby = { id: 'p', breed: 'bichon', level: 5, strength: 80, endurance: 10, mind: 10 };
+    const baby = { id: 'p', breed: 'bichon', level: 5, strength: 80, endurance: 10 };
     expect(sheetForPet(baby).label).toBe('Bichon');
   });
 
@@ -2546,32 +2496,24 @@ describe('pet sprite', () => {
   it('derives the bichon lifter sheet from the base art and frame map', () => {
     // This sheet is generated from the base art cell for cell, so its frame map
     // must match the base's exactly — but as a copy, not the same object, so it
-    // can still be given a map of its own later. The scholar has its own art.
+    // can still be given a map of its own later.
     const { sheetForPet } = require('../components/petSprites');
     const base = sheetForPet({ id: 'p', breed: 'bichon', level: 5 });
-    const lifter = sheetForPet({ id: 'p', breed: 'bichon', level: 16, strength: 80, endurance: 10, mind: 10 });
-    const scholar = sheetForPet({ id: 'p', breed: 'bichon', level: 16, mindSessions: 27, endurance: 10, strength: 10 });
+    const lifter = sheetForPet({ id: 'p', breed: 'bichon', level: 16, strength: 80, endurance: 10 });
     expect(lifter.source).not.toBe(base.source);
     expect(lifter.animations).not.toBe(base.animations);
     expect(lifter.animations).toEqual(base.animations);
-    expect(scholar.source).not.toBe(base.source);
-    expect(scholar.source).not.toBe(lifter.source);
-    expect(scholar.rows).toBe(16);
-    expect(scholar.videos?.clips.idle).toBeDefined();
   });
 
   it('plays the bear lifter its own clip for every band', () => {
     const { sheetForPet } = require('../components/petSprites');
     const base = sheetForPet({ id: 'p', breed: 'bear', level: 5 });
-    const lifter = sheetForPet({ id: 'p', breed: 'bear', level: 16, strength: 80, endurance: 10, mind: 10 });
-    const scholar = sheetForPet({ id: 'p', breed: 'bear', level: 16, mindSessions: 27, endurance: 10, strength: 10 });
+    const lifter = sheetForPet({ id: 'p', breed: 'bear', level: 16, strength: 80, endurance: 10 });
     expect(lifter.label).toBe('Bear · Lifter');
 
-    // Re-animated rather than derived, so it carries its own 4x16 sheet and map,
-    // as the scholar now does too.
+    // Re-animated rather than derived, so it carries its own 4x16 sheet and map.
     expect(lifter.rows).toBe(16);
     expect(lifter.animations).not.toEqual(base.animations);
-    expect(scholar.source).not.toBe(lifter.source);
     expect(lifter.animations.cheer).toHaveLength(12);
 
     const { clips } = lifter.videos;
@@ -2587,31 +2529,9 @@ describe('pet sprite', () => {
     // The dizzy clip draws its own stars.
   });
 
-  it('evolves the bear into its scholar, with clips for every band but rest', () => {
-    const { sheetForPet } = require('../components/petSprites');
-    const scholar = sheetForPet({ id: 'p', breed: 'bear', level: 16, mindSessions: 27, endurance: 10, strength: 10 });
-    expect(scholar.label).toBe('Bear · Scholar');
-    expect(scholar.rows).toBe(16);
-    const { clips } = scholar.videos;
-    expect(Object.keys(clips).sort()).toEqual(['cheer', 'faint', 'idle', 'move', 'sad', 'unwell']);
-    // No sleeping clip, so rest (and exhausted) dozes on the sheet instead of
-    // holding a single frame that reads as nothing happening.
-    expect(scholar.animations.rest.length).toBeGreaterThan(1);
-    for (const band of ['sad', 'faint']) expect(clips[band].loop).toBe(false);
-    // Same box as the runner, so the bear's forms stand the same size.
-    const runner = sheetForPet({ id: 'p', breed: 'bear', level: 16, endurance: 80, strength: 10, mind: 10 });
-    expect(scholar.videos.cell).toEqual(runner.videos.cell);
-    for (const frames of Object.values(scholar.animations) as [number, number][][]) {
-      for (const [row, column] of frames) {
-        expect(row).toBeLessThan(16);
-        expect(column).toBeLessThan(4);
-      }
-    }
-  });
-
   it('evolves the bear into its runner, with a clip for every band', () => {
     const { sheetForPet, HOLDS_LAST_FRAME } = require('../components/petSprites');
-    const runner = sheetForPet({ id: 'p', breed: 'bear', level: 16, endurance: 80, strength: 10, mind: 10 });
+    const runner = sheetForPet({ id: 'p', breed: 'bear', level: 16, endurance: 80, strength: 10 });
     expect(runner.label).toBe('Bear · Runner');
     expect(runner.name).toBe('bear');
     expect(runner.rows).toBe(16);
@@ -2635,7 +2555,7 @@ describe('pet sprite', () => {
   });
 
   it('plays the bichon lifter its own clips instead of sheet frames', () => {
-    const lifter = { ...pet, breed: 'bichon', level: 16, strength: 80, endurance: 10, mind: 10 };
+    const lifter = { ...pet, breed: 'bichon', level: 16, strength: 80, endurance: 10 };
     const sheet = sheetForPet(lifter);
     expect(sheet.label).toBe('Bichon · Lifter');
     const { clips } = sheet.videos;
@@ -2712,7 +2632,7 @@ describe('pet sprite', () => {
 
   it('sends a well-run shiba to its runner sheet', () => {
     const { sheetForPet } = require('../components/petSprites');
-    const shiba = { id: 'p', breed: 'shiba', level: 40, endurance: 90, strength: 10, mind: 10 };
+    const shiba = { id: 'p', breed: 'shiba', level: 40, endurance: 90, strength: 10 };
     expect(sheetForPet(shiba).label).toBe('Shiba · Runner');
     // Below the evolution level it is still just a shiba.
     expect(sheetForPet({ ...shiba, level: 2 }).label).toBe('Shiba');
@@ -3078,8 +2998,6 @@ describe('care partners', () => {
             reaction={null}
             onLogMeal={() => {}}
             onLogWorkout={() => {}}
-            onLogRun={() => {}}
-            onTrainMind={() => {}}
             onOpenProfile={() => {}}
             onOpenStats={() => {}}
             onOpenToday={() => {}}
@@ -3109,13 +3027,13 @@ describe('care partners', () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(
-        <AchievementUnlock id="book" pet={pet} profile={{ trainingDaysPerWeek: 3 }} onComplete={() => {}} />,
+        <AchievementUnlock id="shoe" pet={pet} profile={{ trainingDaysPerWeek: 3 }} onComplete={() => {}} />,
       );
     });
     const rendered = JSON.stringify(tree.toJSON());
     expect(rendered).toContain('TROPHY EARNED');
-    expect(rendered).toContain('Golden book');
-    expect(rendered).toContain('book.png');
+    expect(rendered).toContain('Golden shoe');
+    expect(rendered).toContain('shoe.png');
     tree.unmount();
   });
 
@@ -3230,7 +3148,6 @@ describe('care partners', () => {
           profile={profile}
           stepGoal={10000}
           onStepGoalChange={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {
             opened += 1;
           }}
@@ -3290,7 +3207,6 @@ describe('care partners', () => {
           profile={profile}
           stepGoal={10000}
           onStepGoalChange={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           careDiary={careDiary}
           onClose={() => {}}
@@ -3314,8 +3230,6 @@ describe('care partners', () => {
           reaction={null}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {}}
@@ -3346,8 +3260,6 @@ describe('care partners', () => {
           reaction={null}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {
@@ -3373,8 +3285,6 @@ describe('care partners', () => {
           reaction={null}
           onLogMeal={() => {}}
           onLogWorkout={() => {}}
-          onLogRun={() => {}}
-          onTrainMind={() => {}}
           onOpenProfile={() => {}}
           onOpenStats={() => {}}
           onOpenToday={() => {}}

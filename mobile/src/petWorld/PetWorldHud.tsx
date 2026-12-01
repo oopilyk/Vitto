@@ -344,7 +344,7 @@ export function PetWorldHud({
     ? goalIds.reduce((sum, id) => sum + chipWidths[id], 0) + CHIP_GAP * chipScale * Math.max(0, goalIds.length - 1)
     : 0;
   const rowFit = drawnWidth > readoutRoom && readoutRoom > 0 ? readoutRoom / drawnWidth : 1;
-  // The Gym, Kitchen, Outside and Study are pages with the pet in a small
+  // The Gym and the Kitchen are pages with the pet in a small
   // window (see RoomPanel): no HUD over it. The day's
   // progress rides in the window's corner (WindowTodayRing), scrolling with it.
   // Its "logged" toast hangs under the window, from the page (RoomPanel).

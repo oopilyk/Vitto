@@ -2,9 +2,20 @@ import { MINIMUM_AGE } from './ageGate';
 import { t } from '../i18n';
 export type GoalPace = 'gentle' | 'steady' | 'focused';
 export type TrainingStyle = 'strength' | 'cardio' | 'mixed';
-export type FocusArea = 'nutrition' | 'training' | 'movement' | 'mind';
+export type FocusArea = 'nutrition' | 'training' | 'movement';
 
-export const FOCUS_AREAS: FocusArea[] = ['nutrition', 'training', 'movement', 'mind'];
+export const FOCUS_AREAS: FocusArea[] = ['nutrition', 'training', 'movement'];
+
+/**
+ * Stored focus or care areas, kept to the ones the app still has. Rows saved
+ * before the mind games were retired can still say `mind`: it is dropped, and
+ * a list left empty reads as nothing chosen (every area).
+ */
+export const focusAreasOf = (value: unknown): FocusArea[] | undefined => {
+  if (!Array.isArray(value)) return undefined;
+  const kept = FOCUS_AREAS.filter((area) => value.includes(area));
+  return kept.length > 0 ? kept : undefined;
+};
 
 /** How the user actually trains. `trainingStyle` is derived from this. */
 export type TrainingType =

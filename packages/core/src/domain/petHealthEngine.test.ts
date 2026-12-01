@@ -216,167 +216,6 @@ describe('PetHealthEngine', () => {
     expect(result.reaction.delta.pushingStrength).toBe(0);
     expect(result.reaction.delta.endurance).toBeGreaterThan(0);
   });
-
-  it('rewards a sharp mind session more than a scrappy one', () => {
-    const pet = createPet('user-1', 'Miso');
-    const engine = new PetHealthEngine();
-    const session = (correct: number, total: number) => ({
-      id: 'event-2',
-      userId: 'user-1',
-      occurredAt: '2026-08-28T12:00:00Z',
-      type: 'BRAIN_TRAINING' as const,
-      source: 'manual' as const,
-      metadata: { game: 'math' as const, correct, total, durationSeconds: 60, score: 80 },
-    });
-
-    const sharp = engine.apply(pet, session(9, 10));
-    const scrappy = engine.apply(pet, session(3, 10));
-
-    expect(sharp.pet.xp).toBeGreaterThan(scrappy.pet.xp);
-    expect(sharp.pet.happiness).toBeGreaterThan(scrappy.pet.happiness);
-    expect(sharp.reaction.eventLabel).toBe('Quick maths');
-    // Mind is no longer where the score shows up -- sitting down to think
-    // clears it either way, and how it went separates the XP and mood above.
-    expect(sharp.pet.mind).toBe(100);
-    expect(scrappy.pet.mind).toBe(100);
-    expect(sharp.pet.recovery).toBeLessThanOrEqual(100);
-  });
-
-  it('treats a solved wordPuzzle as a sharp session and a miss as a scrappy one', () => {
-    const pet = createPet('user-1', 'Miso');
-    const play = (correct: number, id: string) =>
-      new PetHealthEngine().apply(pet, {
-        id,
-        userId: 'user-1',
-        occurredAt: '2026-08-28T12:00:00Z',
-        type: 'BRAIN_TRAINING' as const,
-        source: 'manual' as const,
-        metadata: { game: 'wordPuzzle' as const, correct, total: 1, durationSeconds: 240, score: correct ? 75 : 0, puzzleDate: '2026-08-28' },
-      });
-
-    const solved = play(1, 'event-4');
-    expect(solved.reaction.delta.recovery).toBe(4);
-    expect(solved.reaction.eventLabel).toBe("Daily word puzzle");
-    expect(play(0, 'event-5').reaction.delta.recovery).toBe(2);
-  });
-
-  it('leaves an empty mind session harmless rather than dividing by zero', () => {
-    const pet = createPet('user-1', 'Miso');
-    const result = new PetHealthEngine().apply(pet, {
-      id: 'event-3',
-      userId: 'user-1',
-      occurredAt: '2026-08-28T12:00:00Z',
-      type: 'BRAIN_TRAINING' as const,
-      source: 'manual' as const,
-      metadata: { game: 'reading' as const, correct: 0, total: 0, durationSeconds: 40, score: 0 },
-    });
-
-    expect(Number.isFinite(result.pet.xp)).toBe(true);
-    expect(result.pet.mind).toBeGreaterThanOrEqual(pet.mind);
-    expect(result.reaction.eventLabel).toBe('Read and recall');
-  });
-
-  it('clears a foggy mind in one session, and reports the real distance travelled', () => {
-    const foggy = { ...createPet('user-1', 'Miso'), mind: 6 };
-    const result = new PetHealthEngine().apply(foggy, {
-      id: 'event-5',
-      userId: 'user-1',
-      occurredAt: '2026-08-28T12:00:00Z',
-      type: 'BRAIN_TRAINING' as const,
-      source: 'manual' as const,
-      metadata: { game: 'reading' as const, correct: 5, total: 10, durationSeconds: 90, score: 50 },
-    });
-
-    expect(result.pet.mind).toBe(100);
-    // The toast reads "+94 mind", not a flat number that would overstate a
-    // session done by a pet who was already thinking clearly.
-    expect(result.reaction.delta.mind).toBe(94);
-  });
-
-  it('asks for nothing when the mind is already clear', () => {
-    const sharpPet = { ...createPet('user-1', 'Miso'), mind: 100 };
-    const result = new PetHealthEngine().apply(sharpPet, {
-      id: 'event-6',
-      userId: 'user-1',
-      occurredAt: '2026-08-28T12:00:00Z',
-      type: 'BRAIN_TRAINING' as const,
-      source: 'manual' as const,
-      metadata: { game: 'math' as const, correct: 10, total: 10, durationSeconds: 60, score: 100 },
-    });
-
-    expect(result.pet.mind).toBe(100);
-    expect(result.reaction.delta.mind).toBe(0);
-    // The session still counts for everything else.
-    expect(result.reaction.delta.xp).toBeGreaterThan(0);
-  });
-});
-
-describe('BRAIN_TRAINING xpAwarded override', () => {
-  const jeopardy = (xpAwarded?: number): HealthEvent => ({
-    id: 'event-jeopardy',
-    userId: 'user-1',
-    occurredAt: '2026-08-28T12:00:00Z',
-    type: 'BRAIN_TRAINING' as const,
-    source: 'manual' as const,
-    metadata: {
-      game: 'petJeopardy' as const,
-      correct: 5,
-      total: 10,
-      durationSeconds: 90,
-      score: 50,
-      ...(xpAwarded === undefined ? {} : { xpAwarded }),
-    },
-  });
-
-  it('awards the stated xp instead of the accuracy formula', () => {
-    // Arrange
-    const pet = createPet('user-1', 'Miso');
-    const engine = new PetHealthEngine();
-
-    // Act
-    const stated = engine.apply(pet, jeopardy(37));
-    const derived = engine.apply(pet, jeopardy());
-
-    // Assert: same accuracy, different xp — the wager is what separates them.
-    expect(stated.reaction.delta.xp).toBe(37);
-    expect(derived.reaction.delta.xp).not.toBe(37);
-  });
-
-  it('leaves every other mind game on the derived formula', () => {
-    const pet = createPet('user-1', 'Miso');
-    const fourCorners: HealthEvent = {
-      id: 'event-fc',
-      userId: 'user-1',
-      occurredAt: '2026-08-28T12:00:00Z',
-      type: 'BRAIN_TRAINING' as const,
-      source: 'manual' as const,
-      metadata: { game: 'fourCorners' as const, correct: 4, total: 5, durationSeconds: 40, score: 80 },
-    };
-
-    const result = new PetHealthEngine().apply(pet, fourCorners);
-
-    // 8 floor + round(0.8 * 12) = 18, unchanged by the override existing.
-    expect(result.reaction.delta.xp).toBe(18);
-  });
-
-  it('clamps a hostile or malformed override rather than minting xp', () => {
-    const pet = createPet('user-1', 'Miso');
-    const engine = new PetHealthEngine();
-
-    expect(engine.apply(pet, jeopardy(10_000)).reaction.delta.xp).toBe(80);
-    expect(engine.apply(pet, jeopardy(-50)).reaction.delta.xp).toBe(0);
-    expect(engine.apply(pet, jeopardy(Number.NaN)).reaction.delta.xp).toBeGreaterThan(0);
-  });
-
-  it('never walks the pet backwards on a zero award', () => {
-    // A lost wager bottoms out at zero xp; it must not disturb level or xp.
-    const pet = { ...createPet('user-1', 'Miso'), level: 3, xp: 20 };
-
-    const result = new PetHealthEngine().apply(pet, jeopardy(0));
-
-    expect(result.pet.level).toBe(3);
-    expect(result.pet.xp).toBe(20);
-  });
 });
 
 describe('MEAL', () => {
@@ -612,10 +451,9 @@ describe('SCREEN_TIME', () => {
     },
   });
 
-  it('restores mind for a light day, with the sleep-sized side rewards', () => {
-    const pet = { ...createPet('user-1', 'Blue', 'dog'), mind: 40, happiness: 40, recovery: 40 };
+  it('rewards a light day with the sleep-sized side rewards', () => {
+    const pet = { ...createPet('user-1', 'Blue', 'dog'), happiness: 40, recovery: 40 };
     const { pet: next, reaction } = new PetHealthEngine().apply(pet, screenTime(95, 120));
-    expect(next.mind).toBe(45);
     expect(next.happiness).toBe(43);
     expect(next.recovery).toBe(42);
     // The light band pays 14, plus 3 for also clearing the user's own budget.
@@ -626,12 +464,11 @@ describe('SCREEN_TIME', () => {
   });
 
   it('never lowers a stat for a day over budget, and still acknowledges the log', () => {
-    const pet = { ...createPet('user-1', 'Blue', 'dog'), mind: 40, happiness: 40, recovery: 40, energy: 40 };
+    const pet = { ...createPet('user-1', 'Blue', 'dog'), happiness: 40, recovery: 40, energy: 40 };
     const { pet: next, reaction } = new PetHealthEngine().apply(pet, screenTime(300, 120));
-    for (const key of ['mind', 'happiness', 'recovery', 'energy', 'health', 'nutrition'] as const) {
+    for (const key of ['happiness', 'recovery', 'energy', 'health', 'nutrition'] as const) {
       expect(next[key]).toBeGreaterThanOrEqual(pet[key]);
     }
-    expect(next.mind).toBe(40);
     // Five hours is the `heavy` band: xp only, and no stat moves down.
     expect(reaction.delta).toEqual({ xp: 8 });
     expect(reaction.eventLabel).toBe('Screen check-in');
@@ -642,9 +479,8 @@ describe('SCREEN_TIME', () => {
     // The budget used to be the only yardstick, so a user without one got a
     // neutral log however long the day was. The bands are a shared scale, so the
     // day is graded either way and the budget is just a bonus on top.
-    const pet = { ...createPet('user-1', 'Blue', 'dog'), mind: 40, happiness: 40 };
+    const pet = { ...createPet('user-1', 'Blue', 'dog'), happiness: 40 };
     const { pet: next, reaction } = new PetHealthEngine().apply(pet, screenTime(200));
-    expect(next.mind).toBe(43);
     expect(next.happiness).toBe(41);
     expect(reaction.delta.xp).toBe(11);
     expect(reaction.message).toContain('3h 20m');

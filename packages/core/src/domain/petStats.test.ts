@@ -33,7 +33,7 @@ describe('PET_STAT_DESCRIPTORS', () => {
   it('covers every stat exactly once', () => {
     const keys = PET_STAT_DESCRIPTORS.map((descriptor) => descriptor.key);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(keys).toHaveLength(12);
+    expect(keys).toHaveLength(11);
   });
 
   it('groups the stats the way the screen lays them out', () => {
@@ -50,7 +50,7 @@ describe('PET_STAT_DESCRIPTORS', () => {
       'endurance',
       'recovery',
     ]);
-    expect(groups.mind).toEqual(['mind']);
+    expect(Object.keys(groups)).toEqual(['condition', 'body']);
   });
 
   it('gives every stat a way to raise it', () => {
@@ -68,7 +68,7 @@ describe('PET_STAT_DESCRIPTORS', () => {
 
   // These assert the hint is *derived* from DECAY_PER_DAY, not that it says any
   // particular number: retuning the engine must never leave the copy behind.
-  it.each(['energy', 'happiness', 'mind'] as const)(
+  it.each(['energy', 'charge', 'happiness'] as const)(
     'quotes the live decay rate in the %s hint',
     (key) => {
       expect(hintFor(key)).toContain(`${String(DECAY_PER_DAY[key])} a day`);
@@ -111,7 +111,7 @@ describe('statValue', () => {
   });
 
   it('rounds fractional stats the same way the engine does', () => {
-    expect(statValue(basePet({ mind: 47.6 }), 'mind')).toBe(48);
+    expect(statValue(basePet({ energy: 47.6 }), 'energy')).toBe(48);
   });
 });
 
@@ -141,14 +141,14 @@ describe('careCountsByType', () => {
         makeEvent('2026-08-28T08:00:00', 'MEAL'),
         makeEvent('2026-08-28T18:00:00', 'MEAL'),
         makeEvent('2026-08-27T08:00:00', 'WORKOUT'),
-        makeEvent('2026-08-24T08:00:00', 'BRAIN_TRAINING'),
+        makeEvent('2026-08-24T08:00:00', 'SLEEP'),
       ],
       7,
       asOf,
     );
     expect(counts.MEAL).toBe(2);
     expect(counts.WORKOUT).toBe(1);
-    expect(counts.BRAIN_TRAINING).toBe(1);
+    expect(counts.SLEEP).toBe(1);
     expect(counts.STEP_ACTIVITY).toBe(0);
   });
 
@@ -163,7 +163,6 @@ describe('careCountsByType', () => {
       STEP_ACTIVITY: 0,
       WORKOUT: 0,
       MEAL: 0,
-      BRAIN_TRAINING: 0,
       SLEEP: 0,
       SCREEN_TIME: 0,
       HYDRATION: 0,
@@ -199,34 +198,21 @@ describe('getPetBuild', () => {
     expect(getPetBuild({ ...base, strength: 60, endurance: 20 })).toBe('lifter');
   });
 
-  it('calls a pet a scholar from mind sessions, not the mind stat', () => {
-    // 20 sessions is a mind score of 60: high, and clearly ahead of the rest.
-    expect(getPetBuild({ ...base, mindSessions: 20, endurance: 20, strength: 20 })).toBe('scholar');
-    // A full mind stat with no sessions is not a scholar: mind decays daily.
-    const sharpButUnpractised = { ...base, mind: 100, mindSessions: 0 };
-    expect(getPetBuild(sharpButUnpractised)).toBe('balanced');
-  });
-
-  it('needs strength or mind to be substantial, not merely ahead', () => {
+  it('needs strength to be substantial, not merely ahead', () => {
     expect(getPetBuild({ ...base, strength: 30, endurance: 2 })).toBe('balanced');
-    expect(getPetBuild({ ...base, mindSessions: 10, endurance: 2, strength: 2 })).toBe('balanced');
+    expect(getPetBuild({ ...base, endurance: 2, strength: 2 })).toBe('balanced');
   });
 
   it('stays balanced when two stats are high but close together', () => {
-    expect(getPetBuild({ ...base, strength: 60, mindSessions: 19, endurance: 10 })).toBe('balanced');
-    expect(getPetBuild({ ...base, mindSessions: 20, endurance: 55, strength: 10 })).toBe('balanced');
+    expect(getPetBuild({ ...base, strength: 70, endurance: 60 })).toBe('balanced');
+    expect(getPetBuild({ ...base, endurance: 65, strength: 55 })).toBe('balanced');
   });
 
-  it('needs a lead over BOTH rivals, not just one of them', () => {
-    // Endurance is far ahead of strength, but mind (17 sessions, 51) is close behind it.
-    expect(getPetBuild({ ...base, endurance: 60, strength: 10, mindSessions: 17 })).toBe('balanced');
-  });
 });
 
 describe('hasEvolved', () => {
   const runner = { level: 1, endurance: 60, strength: 20 };
   const lifter = { level: 1, strength: 60, endurance: 20 };
-  const scholar = { level: 1, mindSessions: 20, endurance: 20, strength: 20 };
 
   it('holds the evolution back until the pet reaches the evolution level', () => {
     expect(hasEvolved(runner)).toBe(false);
@@ -234,11 +220,9 @@ describe('hasEvolved', () => {
     expect(hasEvolved({ ...runner, level: EVOLUTION_LEVEL })).toBe(true);
   });
 
-  it('treats a lifter and a scholar the same way', () => {
+  it('treats a lifter the same way', () => {
     expect(hasEvolved(lifter)).toBe(false);
     expect(hasEvolved({ ...lifter, level: EVOLUTION_LEVEL })).toBe(true);
-    expect(hasEvolved(scholar)).toBe(false);
-    expect(hasEvolved({ ...scholar, level: EVOLUTION_LEVEL })).toBe(true);
   });
 
   it('stays false for a grown pet with no specialism', () => {
@@ -265,42 +249,35 @@ describe('applyForcedForm', () => {
     expect(hasEvolved(forced)).toBe(true);
   });
 
-  it('forces a scholar that reads as evolved', () => {
-    const forced = applyForcedForm(pet, 'scholar');
-    expect(getPetBuild(forced)).toBe('scholar');
-    expect(hasEvolved(forced)).toBe(true);
-  });
-
   it('previews a real runner as unevolved when the base form is asked for', () => {
-    const realRunner = { ...pet, level: 40, endurance: 90, strength: 5, mind: 5 };
+    const realRunner = { ...pet, level: 40, endurance: 90, strength: 5 };
     expect(hasEvolved(applyForcedForm(realRunner, 'base'))).toBe(false);
   });
 
-  it('previews a real lifter or scholar as unevolved when the base form is asked for', () => {
-    const realLifter = { ...pet, level: 40, strength: 90, endurance: 5, mind: 5 };
-    const realScholar = { ...pet, level: 40, mind: 90, endurance: 5, strength: 5 };
+  it('previews a real lifter as unevolved when the base form is asked for', () => {
+    const realLifter = { ...pet, level: 40, strength: 90, endurance: 5 };
     expect(hasEvolved(applyForcedForm(realLifter, 'base'))).toBe(false);
-    expect(hasEvolved(applyForcedForm(realScholar, 'base'))).toBe(false);
   });
 
   it('never leaves a forced form ailing, whatever it holds the other stats at', () => {
     // Regression: the non-dominant stats were pinned to 10, which is exactly the
     // `foggy` line, so forcing Runner or Lifter came back dizzy — and because the
     // form is applied after the forced status, it overrode "Healthy" too.
-    for (const form of ['base', 'runner', 'lifter', 'scholar'] as const) {
+    for (const form of ['base', 'runner', 'lifter'] as const) {
       expect(assessCondition(applyForcedForm(pet, form)).ailments).toEqual([]);
     }
   });
 
   it('lets a forced specialism override whichever build the pet really has', () => {
-    const realScholar = { ...pet, level: 40, mind: 90, endurance: 5, strength: 5 };
-    expect(getPetBuild(applyForcedForm(realScholar, 'lifter'))).toBe('lifter');
-    expect(getPetBuild(applyForcedForm(realScholar, 'runner'))).toBe('runner');
+    const realRunner = { ...pet, level: 40, endurance: 90, strength: 5 };
+    const realLifter = { ...pet, level: 40, strength: 90, endurance: 5 };
+    expect(getPetBuild(applyForcedForm(realRunner, 'lifter'))).toBe('lifter');
+    expect(getPetBuild(applyForcedForm(realLifter, 'runner'))).toBe('runner');
   });
 
   it('puts a forced specialism over the evolution line and the base form under it', () => {
     expect(applyForcedForm(pet, 'base').level).toBeLessThan(EVOLUTION_LEVEL);
-    for (const form of ['runner', 'lifter', 'scholar'] as const) {
+    for (const form of ['runner', 'lifter'] as const) {
       expect(applyForcedForm(pet, form).level).toBeGreaterThanOrEqual(EVOLUTION_LEVEL);
     }
   });
@@ -308,7 +285,7 @@ describe('applyForcedForm', () => {
   it('holds a specialism back until the pet is old enough for it to mean anything', () => {
     // The level gate is what is left of the old baby/teen/adult ladder: how a pet
     // was raised only says something once it has been raised for a while.
-    const youngRunner = { ...pet, level: EVOLUTION_LEVEL - 1, endurance: 90, strength: 5, mind: 5 };
+    const youngRunner = { ...pet, level: EVOLUTION_LEVEL - 1, endurance: 90, strength: 5 };
     expect(getPetBuild(youngRunner)).toBe('runner');
     expect(hasEvolved(youngRunner)).toBe(false);
     expect(hasEvolved({ ...youngRunner, level: EVOLUTION_LEVEL })).toBe(true);
@@ -317,54 +294,51 @@ describe('applyForcedForm', () => {
 
 describe('evolution is for keeps', () => {
   const at = (days: number) => new Date(Date.parse('2026-09-01T00:00:00Z') + days * 86_400_000);
-  const scholar = () => ({
+  const runner = () => ({
     ...createPet('u', 'Blue', 'dog', 'bear'),
     level: EVOLUTION_LEVEL + 3,
-    mind: 65,
-    mindSessions: 22,
-    endurance: 20,
+    endurance: 80,
     strength: 20,
     adoptedAt: at(0).toISOString(),
     lastEventAt: at(0).toISOString(),
   });
 
-  it('keeps a scholar a scholar after its mind decays back to even', () => {
-    // Mind falls 5 a day; by day 10 it is 15. Sessions are what count, and they stay.
-    const decayed = applyTimeDecay(scholar(), at(10));
-    expect(decayed.mind).toBeLessThan(45);
-    expect(decayed.evolvedBuild).toBe('scholar');
-    expect(getPetBuild(decayed)).toBe('scholar');
-    expect(hasEvolved(decayed)).toBe(true);
+  it('keeps a runner a runner after its stats drift back to even', () => {
+    const decayed = applyTimeDecay(runner(), at(10));
+    expect(decayed.evolvedBuild).toBe('runner');
+    const drifted = { ...decayed, endurance: 20 };
+    expect(getPetBuild(drifted)).toBe('runner');
+    expect(hasEvolved(drifted)).toBe(true);
   });
 
   it('locks in on the event that makes the pet evolve', () => {
-    const almost = { ...scholar(), mindSessions: 19 };
+    const almost = { ...runner(), endurance: 59 };
     expect(almost.evolvedBuild).toBeUndefined();
-    // The 20th session tips it over.
-    const evolved = applyDelta(almost, { mindSessions: 1 }, at(1).toISOString());
-    expect(evolved.evolvedBuild).toBe('scholar');
+    // The point of endurance that reaches the line tips it over.
+    const evolved = applyDelta(almost, { endurance: 1 }, at(1).toISOString());
+    expect(evolved.evolvedBuild).toBe('runner');
   });
 
   it('still re-specialises when another stat clearly takes over', () => {
-    const locked = lockEvolution(scholar());
-    const runner = { ...locked, mindSessions: 5, endurance: 80 };
-    expect(getPetBuild(runner)).toBe('runner');
-    expect(lockEvolution(runner).evolvedBuild).toBe('runner');
+    const locked = lockEvolution(runner());
+    const lifter = { ...locked, endurance: 20, strength: 80 };
+    expect(getPetBuild(lifter)).toBe('lifter');
+    expect(lockEvolution(lifter).evolvedBuild).toBe('lifter');
   });
 
   it('does not lock a pet that is too young to evolve', () => {
-    expect(lockEvolution({ ...scholar(), level: EVOLUTION_LEVEL - 1 }).evolvedBuild).toBeUndefined();
+    expect(lockEvolution({ ...runner(), level: EVOLUTION_LEVEL - 1 }).evolvedBuild).toBeUndefined();
   });
 
   it('lets the dev preview show the base form over a locked evolution', () => {
-    expect(hasEvolved(applyForcedForm(lockEvolution(scholar()), 'base'))).toBe(false);
+    expect(hasEvolved(applyForcedForm(lockEvolution(runner()), 'base'))).toBe(false);
   });
 });
 
 describe('evolution progress and switching', () => {
   const pet = (over: Partial<PetState> = {}): PetState => ({
     ...createPet('u', 'Blue', 'dog', 'bear'),
-    level: 1, endurance: 20, strength: 20, mind: 20,
+    level: 1, endurance: 20, strength: 20,
     ...over,
   });
 
@@ -381,22 +355,17 @@ describe('evolution progress and switching', () => {
     expect(evolutionProgress(pet({ level: EVOLUTION_LEVEL, endurance: 80 }), 'runner').progress).toBe(1);
   });
 
-  it('counts the scholar in sessions', () => {
-    const scholar = evolutionProgress(pet({ mindSessions: 8 }), 'scholar');
-    expect(scholar.stat).toEqual({ key: 'mindSessions', have: 8, need: 20 });
-  });
-
   it('remembers every form earned', () => {
     let blue = lockEvolution(pet({ level: EVOLUTION_LEVEL, endurance: 80 }));
     expect(blue.earnedBuilds).toEqual(['runner']);
+    // An unearned one is refused.
+    expect(chooseForm(blue, 'lifter')).toBe(blue);
     blue = lockEvolution({ ...blue, endurance: 20, strength: 80 });
     expect(blue.earnedBuilds).toEqual(['runner', 'lifter']);
     expect(evolutionProgress(blue, 'runner').earned).toBe(true);
     // One earned is enough to switch: any earned form, or the base look.
     expect(canSwitchForm(blue)).toBe(true);
     expect(getPetBuild(chooseForm(blue, 'runner'))).toBe('runner');
-    // An unearned one is refused.
-    expect(chooseForm(blue, 'scholar')).toBe(blue);
   });
 
   it('has nothing to switch between before the first evolution', () => {
@@ -439,24 +408,24 @@ describe('evolution progress and switching', () => {
     const runner = chooseForm(blue, 'runner');
     expect(wornForm(runner)).toBe('runner');
     // A pick of something not earned (a stale or tampered row) is not worn.
-    expect(getPetBuild({ ...blue, chosenBuild: 'scholar' })).toBe('lifter');
+    expect(getPetBuild({ ...blue, earnedBuilds: ['lifter'], chosenBuild: 'runner' })).toBe('lifter');
     // The dev preview still wins over a base pick.
     expect(getPetBuild(applyForcedForm(chooseForm(blue, 'base'), 'runner'))).toBe('runner');
   });
 
   it('carries a form locked before the list existed', () => {
-    expect(lockEvolution(pet({ level: EVOLUTION_LEVEL, evolvedBuild: 'scholar' })).earnedBuilds).toEqual(['scholar']);
+    expect(lockEvolution(pet({ level: EVOLUTION_LEVEL, evolvedBuild: 'lifter' })).earnedBuilds).toEqual(['lifter']);
   });
 
-  it('wears the picked form with all three earned, whatever the stats say', () => {
-    const blue = pet({ level: EVOLUTION_LEVEL, strength: 80, earnedBuilds: ['runner', 'lifter', 'scholar'], evolvedBuild: 'lifter' });
+  it('wears the picked form with both earned, whatever the stats say', () => {
+    const blue = pet({ level: EVOLUTION_LEVEL, strength: 80, earnedBuilds: ['runner', 'lifter'], evolvedBuild: 'lifter' });
     expect(canSwitchForm(blue)).toBe(true);
     expect(getPetBuild(blue)).toBe('lifter');
-    const scholar = chooseForm(blue, 'scholar');
-    expect(getPetBuild(scholar)).toBe('scholar');
-    expect(hasEvolved(scholar)).toBe(true);
+    const runner = chooseForm(blue, 'runner');
+    expect(getPetBuild(runner)).toBe('runner');
+    expect(hasEvolved(runner)).toBe(true);
     // The dev preview still wins over the pick.
-    expect(getPetBuild(applyForcedForm(scholar, 'runner'))).toBe('runner');
+    expect(getPetBuild(applyForcedForm(runner, 'lifter'))).toBe('lifter');
   });
 });
 

@@ -20,7 +20,6 @@ export const DECAY_PER_DAY = {
    */
   charge: 16,
   happiness: 10,
-  mind: 5,
 } as const;
 
 /**
@@ -41,7 +40,7 @@ export const THRIVING_NEED = 60;
 export const HEALTH_REGEN_PER_DAY = 3;
 export const HEALTH_DRAIN_PER_CRITICAL_NEED_PER_DAY = 4;
 
-/** The needs that can kill. `mind` is excluded: a dull mind drives a visual, it does not kill the dog. */
+/** The needs that can kill. */
 export const VITAL_NEEDS = ['nutrition', 'energy', 'happiness'] as const;
 
 /**
@@ -67,7 +66,7 @@ export const applyTimeDecay = (
   careAreas: readonly CareArea[] | null | undefined = stored.careAreas,
 ): PetState => {
   // Locked from the stats as they stood before this decay, so a pet saved while
-  // evolved can never decay out of its evolution (mind drops 5 a day).
+  // evolved can never decay out of its evolution.
   const pet = applyCareAreas(lockEvolution(stored), careAreas);
   const held = new Set<string>(untrackedNeeds(careAreas));
   const rate = (stat: keyof typeof DECAY_PER_DAY) => (held.has(stat) ? 0 : DECAY_PER_DAY[stat]);
@@ -92,7 +91,6 @@ export const applyTimeDecay = (
     ? hungerSteps(meals, anchorMs, endMs).map((step) => ({ day: (step.atMs - anchorMs) / DECAY_PERIOD_MS, value: step.value }))
     : [];
   const happiness = clamp(pet.happiness - elapsedDays * rate('happiness'));
-  const mind = clamp(pet.mind - elapsedDays * rate('mind'));
 
   // Each need falls linearly, so the moment it crosses a threshold is analytic:
   // no simulation loop, and the answer is identical at any tick granularity.
@@ -128,7 +126,6 @@ export const applyTimeDecay = (
     charge,
     nutrition,
     happiness,
-    mind,
     mood: determineMood({ energy, charge, nutrition, happiness }),
   };
 };

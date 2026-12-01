@@ -40,7 +40,6 @@ export type FoodEffectId =
   | 'fresh'
   | 'comfort'
   | 'feast'
-  | 'brain_food'
   | 'carb_loaded';
 
 export interface FoodEffect {
@@ -167,16 +166,6 @@ export const FOOD_EFFECT_RULES: readonly FoodEffectRule[] = [
     test: (meal) => (meal.analysis?.macros.calories ?? 0) >= 900,
   },
   {
-    id: 'brain_food',
-    label: msg('Sharp'),
-    reaction: t('Thinking clearly.'),
-    durationMinutes: 3 * HOUR,
-    delta: { mind: 2 },
-    words: ['salmon', 'tuna', 'sardine', 'mackerel', 'trout', 'fish', 'walnut', 'almond', 'egg', 'eggs', 'avocado', 'blueberr', 'oats', 'oatmeal', 'seeds', 'nuts'],
-    es: ['salmón', 'atún', 'sardina', 'caballa', 'trucha', 'pescado', 'nuez', 'nueces', 'almendra', 'huevo', 'aguacate', 'palta', 'avena', 'semillas', 'frutos secos'],
-    zh: ['三文鱼', '金枪鱼', '沙丁鱼', '鲭鱼', '鳟鱼', '鱼片', '鱼肉', '烤鱼', '蒸鱼', '鱼排', '核桃', '杏仁', '鸡蛋', '煎蛋', '炒蛋', '水煮蛋', '牛油果', '蓝莓', '燕麦', '坚果'],
-  },
-  {
     id: 'carb_loaded',
     label: msg('Fuelled'),
     reaction: t('Ready to run.'),
@@ -187,7 +176,7 @@ export const FOOD_EFFECT_RULES: readonly FoodEffectRule[] = [
 ];
 
 /** Effects that say a plate is good for you. A D plate never wears them. */
-const WHOLESOME_EFFECTS: ReadonlySet<FoodEffectId> = new Set(['protein_packed', 'greens', 'fresh', 'brain_food']);
+const WHOLESOME_EFFECTS: ReadonlySet<FoodEffectId> = new Set(['protein_packed', 'greens', 'fresh']);
 
 export const FOOD_EFFECT_BY_ID: Record<FoodEffectId, FoodEffect> = Object.fromEntries(
   FOOD_EFFECT_RULES.map(({ words: _w, es: _es, zh: _zh, test: _t, ...effect }) => [effect.id, effect]),

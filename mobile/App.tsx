@@ -13,14 +13,13 @@ import {
 import { AppearanceContext, useAppearance, useAppearanceState } from './src/appearance';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { Session } from '@supabase/supabase-js';
-import {  assessCondition, birthYearToSave, withCurrentAge, buildDailyRecap, dayGoals,CARE_AREAS, type CareArea, buildLifeContext, newPersonalRecords, toCompanionEvent, withMeasurementSystem, type MeasurementSystem, type WorkoutTemplate, removeTemplate, upsertTemplate, templateError, templateFromSession, isOutdoorRoutine, measurementSystemOf, waterMlOf, lastSetsByExercise, repeatableMeals, liveEvents, markRemoved, restoreRemoved, liftingUnit, weighIns, type WeightMetadata, copyableSlot, MEAL_SLOT_LABEL, type MealSlot, type BodyProfile, type PetBreed, type BrainTrainingMetadata, type CareLogEntry, type HealthEvent, type MealMetadata, type MealAnalysis, type SavedMeal, savedMealError, savedMealFrom, upsertSavedMeal, removeSavedMeal, repeatMeal, slotForTime, type HydrationMetadata, waterReachesGoal, PROFILE_SURVEY_DEFAULTS, PetHealthEngine, type ForcedPetForm, type ForcedPetStatus, type PetInvite, type PetMember, type PetPersonality, type PersonalityDials, type PetReaction, type PetState, type PetVoice, type CareToast, careToast, type Reminder, type ScreenTimeMetadata, type StepMetadata, createExercise, calculateWorkoutStats, SupabaseRepository, type WorkoutMetadata, type Weekday, type TrophyId, TROPHY_IDS, earnedTrophies, type AchievementId, earnedAchievements, newlyUnlocked, DECAY_TICK_MS, activeMembers, applyForcedAilment, canJoinAnotherPet, isOwnPet, applyForcedForm, applyTimeDecay, createPet, errorMessage, getSession, inviteErrorMessage, isDevAccount, setDevFreezeGrant, scheduleDayOn, reconcileSchedule, type TrainingSchedule, isSharedPet, memberDisplayName, mergeCareDiary, newId, normalizeReminderLabel, proposalProblem, onAuthStateChange, partnerEntriesSince, setIdGenerator, signOut, toDateKey, isSameDay, applyDelta, withSurveyDefaults, chooseForm, type PetForm, breedSwitchCost, switchBreed, ownedBreedsOf, coinsOf, BREED_CHANGE_COST, NotEnoughCoinsError, type RoomTheme, ROOM_THEME_COST, ownedRoomThemesOf, roomThemeOf, roomThemeSwitchCost, switchRoomTheme, generateSeedEvents, SEED_SOURCE, normalizeUsername, usernameError, type companion} from '@vitto/core';
-import { type WordPuzzleProgress, LocalRepository } from './src/services/localRepository';
+import {  assessCondition, birthYearToSave, withCurrentAge, buildDailyRecap, dayGoals,CARE_AREAS, type CareArea, buildLifeContext, newPersonalRecords, toCompanionEvent, withMeasurementSystem, type MeasurementSystem, type WorkoutTemplate, removeTemplate, upsertTemplate, measurementSystemOf, waterMlOf, lastSetsByExercise, repeatableMeals, liveEvents, markRemoved, restoreRemoved, liftingUnit, weighIns, type WeightMetadata, copyableSlot, MEAL_SLOT_LABEL, type MealSlot, type BodyProfile, type PetBreed, type CareLogEntry, type HealthEvent, type MealMetadata, type MealAnalysis, type SavedMeal, savedMealError, savedMealFrom, upsertSavedMeal, removeSavedMeal, repeatMeal, slotForTime, type HydrationMetadata, waterReachesGoal, PROFILE_SURVEY_DEFAULTS, PetHealthEngine, type ForcedPetForm, type ForcedPetStatus, type PetInvite, type PetMember, type PetPersonality, type PersonalityDials, type PetReaction, type PetState, type PetVoice, type CareToast, careToast, type Reminder, type ScreenTimeMetadata, type StepMetadata, SupabaseRepository, type WorkoutMetadata, type Weekday, type TrophyId, TROPHY_IDS, earnedTrophies, type AchievementId, earnedAchievements, newlyUnlocked, DECAY_TICK_MS, activeMembers, applyForcedAilment, canJoinAnotherPet, isOwnPet, applyForcedForm, applyTimeDecay, createPet, errorMessage, getSession, inviteErrorMessage, isDevAccount, setDevFreezeGrant, scheduleDayOn, reconcileSchedule, type TrainingSchedule, isSharedPet, memberDisplayName, mergeCareDiary, newId, normalizeReminderLabel, proposalProblem, onAuthStateChange, partnerEntriesSince, setIdGenerator, signOut, toDateKey, isSameDay, applyDelta, withSurveyDefaults, chooseForm, type PetForm, breedSwitchCost, switchBreed, ownedBreedsOf, coinsOf, BREED_CHANGE_COST, NotEnoughCoinsError, type RoomTheme, ROOM_THEME_COST, ownedRoomThemesOf, roomThemeOf, roomThemeSwitchCost, switchRoomTheme, generateSeedEvents, generateSeedExtras, SEED_SOURCE, normalizeUsername, usernameError, type companion} from '@vitto/core';
+import { LocalRepository } from './src/services/localRepository';
 import { billingService } from './src/services/billingService';
 import { listenForAuthLinks } from './src/services/authLinks';
 import { loadAffirmationsEnabled, saveAffirmationsEnabled, syncAffirmations } from './src/services/affirmations';
 import { loadMusicEnabled, pauseMusic, playMusic, saveMusicEnabled } from './src/services/music';
 import { discardVoice, preparePreviews, previewVoice, voiceOf, isVoiceReady, loadVoiceEnabled, prepareVoice, saveVoiceEnabled, speakAsPet, stopPetVoice, VOICE_DOWNLOAD_BYTES } from './src/services/petVoice';
-import type { MindStage } from './src/mind/types';
 import { careConflictMessage, commitCareMomentForAll, stepSyncTopUp, type CareMomentFanOut } from './src/services/careMoment';
 import { flushOutbox, isOfflineFailure, loadOutbox, OUTBOX_RETRY_MS, saveOutbox, type OutboxEntry } from './src/services/outbox';
 import { applySharedRefresh, newestOccurredAt } from './src/services/sharedRefresh';
@@ -62,12 +61,9 @@ import { FriendPetScreen } from './src/screens/FriendPetScreen';
 import { type ForcedTrophies, TodayScreen } from './src/screens/TodayScreen';
 import { MealCaptureScreen } from './src/screens/MealCaptureScreen';
 import type { MealEntry } from './src/petWorld/RoomPanels';
-import { FourCornersScreen } from './src/screens/FourCornersScreen';
 import { CompanionChatScreen, proposalTitle } from './src/screens/CompanionChatScreen';
 import { CompanionDebugScreen } from './src/screens/CompanionDebugScreen';
 import { companionService, loadCompanionTier, type CompanionProposal } from './src/services/companionService';
-import { PetJeopardyScreen } from './src/screens/PetJeopardyScreen';
-import { MindGymScreen } from './src/screens/MindGymScreen';
 import { PlusScreen } from './src/screens/PlusScreen';
 import { ChooseCompanionScreen } from './src/screens/ChooseCompanionScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
@@ -94,12 +90,11 @@ import { DeleteAccountScreen } from './src/screens/DeleteAccountScreen';
 import { ChangePasswordScreen } from './src/screens/ChangePasswordScreen';
 import { APPEARANCE_LABEL, AppearanceScreen } from './src/screens/AppearanceScreen';
 import { PetVoiceScreen } from './src/screens/PetVoiceScreen';
-import { WordPuzzleScreen } from './src/screens/WordPuzzleScreen';
 import { WorkoutScreen } from './src/screens/WorkoutScreen';
 import { hasNativeUUID, randomUUID } from './src/services/uuid';
 import { lockWebViewport } from './src/web/lockWebViewport';
 import { colors, fonts, getColorScheme, layout, setActiveColorScheme, themedStyles } from './src/theme';
-import { formatLocale, petSpeechAvailable, t, tn, wordPuzzleAvailable } from './src/i18n';
+import { formatLocale, petSpeechAvailable, t, tn } from './src/i18n';
 
 // Prefer the platform's crypto-backed ids, but keep the domain's pure fallback if
 // this client has no native crypto module.
@@ -159,7 +154,7 @@ type RootStackParamList = {
   // The full ordered accepted-friends list, so the sequential browser can move
   // between friends without going back to `FriendsScreen`.
   FriendPet: { friendUserId: string; friendUserIds: string[] };
-  // The day's detail — nutrition, care, movement, mind — which used to sit under
+  // The day's detail — nutrition, care, movement — which used to sit under
   // the pet. Pushed like PetStats, so the dashboard stays the pet and nothing else.
   Today: undefined;
   // Talking to the pet. Pushed from the message button on the dashboard.
@@ -197,21 +192,11 @@ type RootStackParamList = {
   PetVoice: undefined;
   /** `mode`: which way in, from the Kitchen panel's Search / Photo / Barcode. */
   MealCapture: { mode?: 'photo' | 'search' | 'scan' } | undefined;
-  /** `cardio` opens it on the runs-and-rides list (Outdoors' "Log a run"). */
+  /** `cardio` opens it on the runs-and-rides list. */
   Workout: { cardio?: boolean; editId?: string; resume?: boolean } | undefined;
   EditMeal: { id: string };
   Weight: { editId?: string } | undefined;
   WeeklyRecap: undefined;
-  /** `start`: a game to go straight into, from the Study panel. */
-  MindGym: { start?: MindStage } | undefined;
-  WordPuzzle: undefined;
-  // A mind game with its own full-screen play area (the pet stands in the middle
-  // of it), so it is a route of its own rather than a stage inside MindGym --
-  // the same call the daily word puzzle already makes.
-  FourCorners: undefined;
-  // Same call again: a board, a wager step and a final question do not fit as a
-  // stage inside MindGym's sheet, so Pet Jeopardy is a route of its own.
-  PetJeopardy: undefined;
 };
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 /** Lets a notification tap reach the navigator from outside the tree. */
@@ -731,13 +716,10 @@ function VittoApp() {
   // saves it optimistically, same as every other profile field.
   const stepGoal = profile.stepGoal ?? 10000;
   const setStepGoal = (next: number) => updateProfile('stepGoal', next);
-  const [wordPuzzleProgress, setWordPuzzleProgress] = useState<WordPuzzleProgress | null>(null);
 
   // What the pet is doing on screen, and the choreography (walk to food, eat,
   // celebrate, ...) that drives it. Replaces the seven booleans plus nested
   // setTimeout chain this used to be — see `src/petWorld/usePetInteraction.ts`.
-  /** Whether the open mind game has logged a session; see `closeMindGame`. */
-  const mindLogged = useRef(false);
   const interaction = usePetInteraction({
     onMunch: playMunchSound,
     onEatingFinished: playCelebrationSound,
@@ -964,17 +946,6 @@ function VittoApp() {
     profileLoaded.current = false;
 
     void (async () => {
-      // Kept on the device either way: a half-finished board is local scratch state,
-      // not account data, and it is only ever good for the day it was opened.
-      const storedWordPuzzle = await repository.loadWordPuzzleProgress();
-      if (cancelled) return;
-      if (storedWordPuzzle && storedWordPuzzle.puzzleDate === toDateKey(new Date())) {
-        setWordPuzzleProgress(storedWordPuzzle);
-      } else {
-        setWordPuzzleProgress(null);
-        if (storedWordPuzzle) void repository.clearWordPuzzleProgress();
-      }
-
       if (isSupabaseConfigured && session) {
         const [petResult, eventsResult, profileResult] = await Promise.allSettled([
           remoteRepository.loadPets(),
@@ -2233,25 +2204,6 @@ function VittoApp() {
   };
 
   /**
-   * The Outside page's one-tap log: a walk, run or ride of so many minutes
-   * (and, if given, so far), now. Shaped exactly as the workout screen would have saved the same thing
-   * (one distance exercise, no sets, its minutes), so history, edits and the
-   * pet treat it no differently.
-   */
-  const quickCardio = async (activity: string, minutes: number, distanceKm?: number, name?: string) => {
-    const exercises = [createExercise(activity, 'cardio', false, liftUnit)];
-    await completeWorkout({
-      workoutType: 'cardio',
-      durationMinutes: minutes,
-      ...(distanceKm ? { distanceKm } : {}),
-      name: name ?? activity,
-      exercises,
-      notes: '',
-      stats: { ...calculateWorkoutStats(exercises, minutes), durationMinutes: minutes },
-    });
-  };
-
-  /**
    * A drink from the water tracker on Today's Food card, or (negative) a cup
    * taken back. Silent, except for the drink that reaches the day's goal: that
    * one the pet reacts to, in its own voice.
@@ -2262,23 +2214,6 @@ function VittoApp() {
       ...(at ? { occurredAt: at.toISOString() } : {}),
     };
     await recordEvent(event, { quiet: !waterReachesGoal(events, event) });
-  };
-
-  const completeMindSession = async (metadata: BrainTrainingMetadata) => {
-    mindLogged.current = true;
-    await recordEvent(makeEvent<BrainTrainingMetadata>(userId, 'BRAIN_TRAINING', metadata));
-  };
-
-  /**
-   * Leaving a mind game. One that logged a session goes back to the pet, like a
-   * meal or a workout, so the cheer is seen — even when it was opened from Today.
-   * One left without playing just goes back to wherever it came from.
-   */
-  const closeMindGame = (navigation: { goBack: () => void; popTo: (name: 'Dashboard') => void }) => {
-    const logged = mindLogged.current;
-    mindLogged.current = false;
-    if (logged) navigation.popTo('Dashboard');
-    else navigation.goBack();
   };
 
   /**
@@ -2334,16 +2269,6 @@ function VittoApp() {
     } finally {
       setIsSyncingScreenTime(false);
     }
-  };
-
-  const saveWordPuzzleProgress = (progress: WordPuzzleProgress) => {
-    setWordPuzzleProgress(progress);
-    void repository.saveWordPuzzleProgress(progress).catch(() => undefined);
-  };
-
-  const clearWordPuzzleProgress = () => {
-    setWordPuzzleProgress(null);
-    void repository.clearWordPuzzleProgress().catch(() => undefined);
   };
 
   /**
@@ -2644,7 +2569,7 @@ function VittoApp() {
       // they are the same every run. Without this a second press collides on
       // the primary key instead of replacing the history it already wrote.
       await remoteRepository.deleteEventsBySource(SEED_SOURCE);
-      const seeded = generateSeedEvents(userId);
+      const seeded = [...generateSeedEvents(userId), ...generateSeedExtras(userId, { weightKg: profile.weightKg })];
       await remoteRepository.saveEvents(seeded);
       setEvents(await remoteRepository.loadEvents());
       setError(null);
@@ -2845,7 +2770,6 @@ function VittoApp() {
         outbox.current = [];
         setQueuedCount(0);
         inFlightCommits.current.clear();
-        setWordPuzzleProgress(null);
         setIsAppleHealthConnected(false);
         setForcedAilment(null);
         setForcedForm(null);
@@ -2977,18 +2901,6 @@ function VittoApp() {
     if (changed) void storeTrainingSchedule(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routinesReady, trainingSchedule, workoutTemplates]);
-
-  /**
-   * The Outside page's quick log kept as a routine: one activity with its
-   * usual time and distance. Resolves to why it could not be saved, or null.
-   */
-  const saveOutdoorRoutine = async (name: string, activity: string, minutes: number, distanceKm?: number): Promise<string | null> => {
-    const exercises = [createExercise(activity, 'cardio', false, liftUnit)];
-    const refused = templateError(name, exercises, workoutTemplates);
-    if (refused) return refused;
-    await saveWorkoutTemplate({ ...templateFromSession(name, exercises), minutes, ...(distanceKm ? { distanceKm } : {}) });
-    return null;
-  };
 
   const deleteWorkoutTemplate = async (id: string) => {
     const next = removeTemplate(workoutTemplates, id);
@@ -3264,8 +3176,7 @@ function VittoApp() {
   // Applies to this projection only -- `recordEvent` decays from the STORED pet,
   // so a forced stat can never be written back. Gated again on `isDev` here so a
   // stale value could not survive switching to a non-dev account.
-  // Form first, ailment last: the form rewrites mind, and `foggy` IS low mind,
-  // so the other way round a previewed form silently cured a forced `foggy`.
+  // Form first, ailment last, so a previewed form cannot undo a forced ailment.
   const projected = applyForcedAilment(
     applyForcedForm(applyTimeDecay(pet, now), isDev ? forcedForm : null),
     isDev ? forcedAilment : null,
@@ -3320,7 +3231,7 @@ function VittoApp() {
     }
   };
 
-  // The meal, workout and mind-game screens, as pages (their routes below)
+  // The meal and workout screens, as pages (their routes below)
   // and inside a room's panel (DashboardScreen's rooms), from one place.
   const mealCaptureElement = ({
     mode,
@@ -3393,8 +3304,6 @@ function VittoApp() {
       startWithCardio={cardio}
       inRoom={inRoom}
       onOpenPast={onOpenPast}
-      // Outside's logger keeps an activity as a one-tap routine.
-      onSaveOutdoorRoutine={cardio && inRoom ? saveOutdoorRoutine : undefined}
       weightUnit={liftUnit}
       templates={workoutTemplates}
       lastSets={lastSets}
@@ -3408,37 +3317,6 @@ function VittoApp() {
       // the workout and its routine are saved. Going back here as
       // well closed it twice, and the second went back past it.
       onFinish={completeWorkout}
-      onClose={onClose}
-    />
-  );
-
-  const mindGymElement = ({
-    stage,
-    openRoute,
-    onClose,
-  }: {
-    stage?: MindStage;
-    openRoute: (name: 'WordPuzzle' | 'FourCorners' | 'PetJeopardy') => void;
-    onClose: () => void;
-  }) => (
-    <MindGymScreen
-      initialStage={stage}
-      // The hub shows the real pet, the same renderer every game
-      // screen uses -- see `MindTodayPanel`.
-      pet={livePet}
-      events={events}
-      // The sheet closes itself the moment this resolves, so the save is
-      // not awaited: the reaction and the care toast land on the dashboard
-      // when the write does, and holding a "Saving..." spinner open on two
-      // network round trips gained nothing. A failure still shows in the
-      // app's error banner (recordEvent sets it before rethrowing), which
-      // is why it is swallowed here rather than left as an unhandled rejection.
-      onFinish={async (metadata) => {
-        void completeMindSession(metadata).catch(() => undefined);
-      }}
-      onOpenWordPuzzle={wordPuzzleAvailable() ? () => openRoute('WordPuzzle') : undefined}
-      onOpenFourCorners={() => openRoute('FourCorners')}
-      onOpenPetJeopardy={() => openRoute('PetJeopardy')}
       onClose={onClose}
     />
   );
@@ -3477,15 +3355,7 @@ function VittoApp() {
               talkingToPet={talkingToPet}
               onLogMeal={() => navigation.navigate('MealCapture')}
               onLogWorkout={() => navigation.navigate('Workout')}
-              onLogRun={() => navigation.navigate('Workout', { cardio: true })}
-              onTrainMind={() => navigation.navigate('MindGym')}
-              rooms={(() => {
-                const mindRoutes = {
-                  wordPuzzle: () => navigation.navigate('WordPuzzle'),
-                  fourCorners: () => navigation.navigate('FourCorners'),
-                  petJeopardy: () => navigation.navigate('PetJeopardy'),
-                };
-                return {
+              rooms={{
                   food: {
                     today: todayFood,
                     renderMealLogger: (mode: MealEntry, close: () => void) =>
@@ -3517,26 +3387,7 @@ function VittoApp() {
                         onClose: reopen,
                       }),
                   },
-                  outside: {
-                    stepGoal,
-                    distanceUnit: liftUnit === 'lb' ? ('mi' as const) : ('km' as const),
-                    onQuickCardio: quickCardio,
-                    // Only those with a time of their own: each logs in one tap.
-                    routines: workoutTemplates.filter((template) => isOutdoorRoutine(template) && Boolean(template.minutes)),
-                    onDeleteRoutine: deleteWorkoutTemplate,
-                    renderCardio: (close: () => void) => workoutElement({ cardio: true, inRoom: true, onClose: close }),
-                    onSyncSteps:
-                      Platform.OS === 'ios' && isAppleHealthConnected
-                        ? () => void syncStepsNow().then((message) => showCareToast({ headline: message, detail: null }))
-                        : undefined,
-                    onOpenLog: openEdit,
-                  },
-                  mind: {
-                    routes: mindRoutes,
-                    openStage: (stage: MindStage) => navigation.navigate('MindGym', { start: stage }),
-                  },
-                };
-              })()}
+                }}
               onOpenProfile={() => navigation.navigate('Profile')}
               onOpenSettings={() => navigation.navigate('Settings', { from: 'Pet' })}
               onOpenStats={() => navigation.navigate('PetStats')}
@@ -3922,10 +3773,6 @@ function VittoApp() {
               onClose={() => navigation.goBack()}
               onShare={() => navigation.navigate('ShareCard')}
               onChooseForm={(next) => void changeForm(next)}
-              wordPuzzleStarted={
-                wordPuzzleProgress?.puzzleDate === toDateKey(new Date()) &&
-                wordPuzzleProgress.guesses.some((round) => round.length > 0)
-              }
             />
           )}
         </RootStack.Screen>
@@ -4052,7 +3899,6 @@ function VittoApp() {
               profile={profile}
               stepGoal={stepGoal}
               onStepGoalChange={setStepGoal}
-              onTrainMind={() => navigation.navigate('MindGym')}
               onOpenFoodTrends={() => navigation.navigate('FoodTrends')}
               onOpenStepTrends={() => navigation.navigate('StepTrends')}
               onOpenLiftProgress={() => navigation.navigate('LiftProgress', { from: 'Today' })}
@@ -4060,7 +3906,6 @@ function VittoApp() {
               onOpenWeek={() => navigation.navigate('WeeklyRecap')}
               onEditLog={openEdit}
               onDeleteLog={(event) => void removeEvent(event)}
-              onOpenWordPuzzle={wordPuzzleAvailable() ? () => navigation.navigate('WordPuzzle') : undefined}
               onOpenProfile={() => navigation.navigate('Profile')}
               onOpenHistory={() => navigation.navigate('ActivityHistory')}
               onClose={() => navigation.goBack()}
@@ -4165,60 +4010,6 @@ function VittoApp() {
                   })
                 );
               })()
-            )}
-          </RootStack.Screen>
-          <RootStack.Screen name="MindGym" options={{ gestureEnabled: false }}>
-            {({ navigation, route }) => (
-              mindGymElement({
-                stage: route.params?.start,
-                // `replace` swaps this sheet for the puzzle rather than stacking a
-                // second modal on top of the one already presented.
-                openRoute: (name) => navigation.replace(name),
-                onClose: () => closeMindGame(navigation),
-              })
-            )}
-          </RootStack.Screen>
-          <RootStack.Screen name="FourCorners" options={{ gestureEnabled: false }}>
-            {({ navigation }) => (
-              <FourCornersScreen
-                pet={livePet}
-                // One BRAIN_TRAINING event per round, recorded through the same
-                // path every other mind game uses -- the screen guards against
-                // calling this twice, so nothing here needs to.
-                onFinish={completeMindSession}
-                onClose={() => closeMindGame(navigation)}
-              />
-            )}
-          </RootStack.Screen>
-          <RootStack.Screen name="PetJeopardy" options={{ gestureEnabled: false }}>
-            {({ navigation }) => (
-              <PetJeopardyScreen
-                pet={livePet}
-                // One BRAIN_TRAINING event per game, through the same path every
-                // other mind game uses. The screen guards against calling this
-                // twice, so nothing here needs to -- and because the metadata
-                // carries an explicit `xpAwarded`, the wager's result reaches the
-                // pet engine as that one number rather than a second award call.
-                onFinish={completeMindSession}
-                onClose={() => closeMindGame(navigation)}
-              />
-            )}
-          </RootStack.Screen>
-          <RootStack.Screen name="WordPuzzle">
-            {({ navigation }) => (
-              <WordPuzzleScreen
-                events={events}
-                progress={wordPuzzleProgress}
-                onSaveProgress={saveWordPuzzleProgress}
-                onClearProgress={clearWordPuzzleProgress}
-                // Saved means done: straight back to the pet, like every other log.
-                onFinish={async (metadata) => {
-                  await completeMindSession(metadata);
-                  clearWordPuzzleProgress();
-                  closeMindGame(navigation);
-                }}
-                onClose={() => closeMindGame(navigation)}
-              />
             )}
           </RootStack.Screen>
         </RootStack.Group>

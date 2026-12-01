@@ -73,12 +73,6 @@ describe('describeLoggedEvent', () => {
     expect(describeLoggedEvent(event('MEAL', { protein: true }))).toBe('Meal logged');
   });
 
-  it('reports the brain-training score', () => {
-    expect(describeLoggedEvent(event('BRAIN_TRAINING', { game: 'math', correct: 9, total: 12 }))).toBe(
-      'Quick maths: 9/12 correct',
-    );
-  });
-
   it('rounds sleep to a readable hour figure', () => {
     expect(describeLoggedEvent(event('SLEEP', { asleepMinutes: 465 }))).toBe('7.8h of sleep logged');
     expect(describeLoggedEvent(event('SLEEP', { asleepMinutes: 480 }))).toBe('8h of sleep logged');
@@ -103,7 +97,7 @@ describe('describeDelta', () => {
   });
 
   it('trims to the three that moved most, keeping XP', () => {
-    const line = describeDelta({ health: 1, energy: 7, happiness: 4, nutrition: 9, mind: 2, xp: 10 });
+    const line = describeDelta({ health: 1, energy: 7, happiness: 4, nutrition: 9, xp: 10 });
     expect(line).toBe('+9 hunger · +7 vitality · +4 happiness · +10 XP');
   });
 

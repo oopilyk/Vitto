@@ -61,12 +61,6 @@ interface Props {
   /** Opens a past workout to fix it: a tap on one of the Gym page's recent sessions. */
   onOpenPast?: (event: HealthEvent) => void;
   /**
-   * The Outside room's logger: keeps the activity, with the time and distance
-   * typed on its card, as a routine that then logs in one tap. Resolves to why
-   * it could not be saved, or null.
-   */
-  onSaveOutdoorRoutine?: (name: string, activity: string, minutes: number, distanceKm?: number) => Promise<string | null>;
-  /**
    * The Gym room: a workout is its own page. Once one starts here (a routine,
    * a repeat, exercises picked) it is kept as the session in progress and
    * handed to that page; the room keeps the routines and a Resume card.
@@ -93,8 +87,8 @@ interface Props {
   schedule?: TrainingSchedule | null;
   onSaveSchedule?: (schedule: TrainingSchedule | null) => Promise<void> | void;
   /**
-   * Open straight on the runs-and-rides list (the Outdoors room's "Log a
-   * run"): only the activities logged by distance, and one tap picks it.
+   * Open straight on the runs-and-rides list: only the activities logged by
+   * distance, and one tap picks it.
    */
   startWithCardio?: boolean;
   /**
@@ -271,7 +265,6 @@ export function WorkoutScreen({
   weeklyWorkoutGoal = 0,
   inRoom = false,
   onOpenPast,
-  onSaveOutdoorRoutine,
   onOpenSession,
   quietResume = false,
 }: Props) {
@@ -344,7 +337,7 @@ export function WorkoutScreen({
   // An edit is not a session in progress: no draft read, none written.
   const [draftChecked, setDraftChecked] = useState(startWithCardio || Boolean(editing));
   /**
-   * Whether this screen is the session kept on the phone. The Outside room's
+   * Whether this screen is the session kept on the phone. The runs-and-rides
    * logger is not: a walk is logged in one go, and saving it as the draft
    * replaced a gym session left half done (and then showed up in the Gym as
    * "picked up where you left off").
@@ -564,8 +557,8 @@ export function WorkoutScreen({
   };
 
   /**
-   * Back from an activity's card to the list it was picked from (the Outside
-   * room's logger): there is no workout start page behind a walk.
+   * Back from an activity's card to the list it was picked from (the Cardio
+   * tab's logger): there is no workout start page behind a walk.
    */
   const backToActivities = () => {
     setExercises([]);
@@ -1186,34 +1179,6 @@ export function WorkoutScreen({
         .slice(0, 3)
     : [];
 
-  /** Naming the activity on the card to keep it as a routine: null while not. */
-  const [outdoorName, setOutdoorName] = useState<string | null>(null);
-  const [savingOutdoor, setSavingOutdoor] = useState(false);
-  const outdoorActivity = startWithCardio && exercises.length === 1 && exercises[0]!.distance ? exercises[0]! : null;
-  const canSaveOutdoor = inRoom && Boolean(onSaveOutdoorRoutine) && outdoorActivity !== null;
-  const saveOutdoor = async () => {
-    if (!onSaveOutdoorRoutine || !outdoorActivity || outdoorName === null) return;
-    const minutes = Number(duration);
-    if (!(minutes > 0)) {
-      setError(t('Add the time first: the routine logs it each time.'));
-      return;
-    }
-    setSavingOutdoor(true);
-    try {
-      const refused = await onSaveOutdoorRoutine(outdoorName, outdoorActivity.name, Math.round(minutes), distanceKm);
-      if (refused) {
-        setError(refused);
-        return;
-      }
-      // Back to the Outside page, where the new routine is waiting with its Log.
-      onClose();
-    } catch (cause) {
-      setError(errorMessage(cause, t('Could not save that routine.')));
-    } finally {
-      setSavingOutdoor(false);
-    }
-  };
-
   const recentBlock = recentSessions.length > 0 ? (
     <View style={styles.routines} testID="recent-sessions">
       <View style={styles.routinesHead}>
@@ -1267,7 +1232,7 @@ export function WorkoutScreen({
    * Editing either is a mode of its own, out of the way of training.
    */
   const todayTemplate = rotation?.template ?? null;
-  // Outside's one-tap routines (a walk with its time) are kept there.
+  // Cardio's one-tap routines (a walk with its time) are kept on that tab.
   const gymRoutines = templates.filter((template) => !(template.exercises.length === 1 && template.exercises[0]!.distance && template.minutes));
   const listed = gymRoutines.filter((template) => template.id !== todayTemplate?.id || managingRoutines);
   const splitLine = rotationDays
@@ -1558,7 +1523,7 @@ export function WorkoutScreen({
                 <Text style={styles.backToStartLabel}>{t('‹ Back')}</Text>
               </Pressable>
               <Text style={styles.roomTitle} numberOfLines={1}>{t(name || msg('Workout'))}</Text>
-              {/* Outside, the logger sits over the room's page: × puts it away. */}
+              {/* The runs-and-rides logger over a room's page: × puts it away. */}
               {startWithCardio ? <CloseButton onPress={requestClose} /> : null}
             </View>
           ) : null
@@ -2047,48 +2012,6 @@ export function WorkoutScreen({
             );
           })}
 
-          {/* Outside: the activity with its time and distance can be kept as a
-              routine, in place of adding more to it (a walk is one thing). */}
-          {canSaveOutdoor ? (
-            outdoorName === null ? (
-              <PressableScale
-                accessibilityRole="button"
-                accessibilityLabel={t('Save as a routine')}
-                onPress={() => {
-                  setError(null);
-                  setOutdoorName('');
-                }}
-                style={({ pressed }) => [styles.addExercise, pressed && styles.pressed]}
-              >
-                <View style={styles.roundAdd}>
-                  <Mark kind="plus" size={12} color={colors.coral} />
-                </View>
-                <Text style={styles.addExerciseLabel}>{t('Save as a routine')}</Text>
-              </PressableScale>
-            ) : (
-              <View style={[styles.addExercise, styles.outdoorSave]}>
-                <TextInput
-                  style={[layout.input, styles.outdoorName]}
-                  value={outdoorName}
-                  onChangeText={setOutdoorName}
-                  placeholder={t('Name it (Morning walk...)')}
-                  placeholderTextColor={colors.faint}
-                  accessibilityLabel={t('Routine name')}
-                  maxLength={MAX_TEMPLATE_NAME}
-                  autoFocus
-                  returnKeyType="done"
-                  onSubmitEditing={() => void saveOutdoor()}
-                />
-                <View style={styles.outdoorActions}>
-                  <TextButton label={t('Cancel')} onPress={() => setOutdoorName(null)} />
-                  <View style={{ flex: 1 }}>
-                    <PrimaryButton label={savingOutdoor ? t('Saving...') : t('Save routine')} busy={savingOutdoor} onPress={() => void saveOutdoor()} />
-                  </View>
-                </View>
-              </View>
-            )
-          ) : null}
-
           {!empty && !(inRoom && startWithCardio) ? (
             <PressableScale
               accessibilityRole="button"
@@ -2133,7 +2056,7 @@ export function WorkoutScreen({
 
               {/* An ad-hoc session you decide afterwards is worth keeping. Not in
                   the Gym room: + New routine is right on its page, a routine
-                  started there updates itself on Finish, and Outside keeps its
+                  started there updates itself on Finish, and Cardio keeps its
                   own Save as a routine on the activity's card. */}
               {onSaveTemplate && !inRoom ? (
                 <View style={styles.sessionActions}>
@@ -2636,9 +2559,6 @@ const styles = themedStyles(() => ({
     backgroundColor: colors.card,
   },
   addExerciseLabel: { fontFamily: fonts.ui, fontWeight: '600', fontSize: 16, color: colors.coralDeep },
-  outdoorSave: { flexDirection: 'column', alignItems: 'stretch', gap: 10 },
-  outdoorName: { fontWeight: '600' },
-  outdoorActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
 
   // Details
   details: { marginTop: 28 },

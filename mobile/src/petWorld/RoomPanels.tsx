@@ -1,39 +1,19 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Keyboard, ScrollView, View } from 'react-native';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ScrollView, View } from 'react-native';
 import {
-  KM_PER_MILE,
-  checkWorkout,
-  createExercise,
-  getEventsForDay,
-  mindGamesPlayedOn,
-  stepsForDay,
-  toDateKey,
-  type HealthEvent,
   type MacroTotals,
-  type WorkoutMetadata,
-  type WorkoutTemplate,
   type SavedMeal,
   type RepeatableMeal,
   normalizeSavedMealName,
   foodNameText,
 } from '@vitto/core';
-import { MIND_GAMES } from '../mind/registry';
-import { availableMindGames, featuredMindGame, isMindGamePlayed, type MindRouteHandlers } from '../mind/hub';
-import type { MindGameEntry, MindStage } from '../mind/types';
-import { whenLabel } from './whenLabel';
 import { LogProgress } from '../components/logKit';
 import { WaterLog, type WaterLogProps } from '../components/WaterLog';
 import { layout } from '../theme';
-import { formatLocale, msg, t, tx } from '../i18n';
+import { formatLocale, t, tx } from '../i18n';
 import {
   PanelActionBar,
-  PanelButton,
-  PanelButtonRow,
-  PanelChips,
   PanelEmpty,
-  PanelHeader,
-  PanelNumberField,
-  PanelProgress,
   PanelPage,
   useRoomBarInset,
   PanelRow,
@@ -50,16 +30,14 @@ import {
  *   Kitchen  the meal logger itself, open on Search: the meals eaten lately
  *            are right there to log again. The Camera (barcodes and photos),
  *            Describe, Meals and Water are tabs pinned at the page's foot.
- *   Gym      the workout screen itself: today's routine and the rotation
- *            (edit, reorder, create), exercises picked by hand, past sessions
- *            to repeat, and the session, all in the page.
- *   Outside  a walk, run or ride logs from the page: the activity and minutes
- *            used last are already chosen, so the usual one is a single tap,
- *            with a distance if they want one; a past one logs again with a +.
- *            Kept as a routine ("Morning walk", made in Other activity), it
- *            is listed first and Log logs it, as the Gym lists its routines.
- *   Study    today's game is the one big button; the rest are a tap each,
- *            and every one opens on its own page.
+ *   Gym      two tabs pinned at the page's foot. Workouts is the workout
+ *            screen itself: today's routine and the rotation (edit, reorder,
+ *            create), exercises picked by hand, past sessions to repeat, and
+ *            the session, all in the page. Cardio logs a walk, run or ride:
+ *            the activity and minutes used last are already chosen, so the
+ *            usual one is a single tap, with a distance if they want one; a
+ *            past one logs again with a +. Kept as a routine ("Morning walk",
+ *            made in Other activity), it is listed first and Log logs it.
  */
 
 // --- Food ------------------------------------------------------------------
@@ -281,6 +259,7 @@ export interface GymPanelProps {
    * the rotation with its Edit, creating a routine, picking exercises, recent
    * sessions, and then the session itself, all under the window. `reopen` is
    * what it calls when a workout is finished or put away: back to a fresh page.
+   * Walks, runs and rides are exercises in it, logged by distance and time.
    */
   renderWorkout: (reopen: () => void) => ReactNode;
 }
@@ -304,302 +283,4 @@ export function GymPanel({ renderWorkout }: GymPanelProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return <PanelPage>{null}</PanelPage>;
-}
-
-// --- Outside ---------------------------------------------------------------
-
-/** The activities the page logs itself, by the name the exercise list knows them by. */
-const CARDIO = [
-  { value: 'Walking', label: t('Walk') },
-  { value: 'Running', label: t('Run') },
-  { value: 'Cycling', label: t('Ride') },
-] as const;
-export type CardioName = (typeof CARDIO)[number]['value'];
-
-const USUAL_MINUTES = [15, 30, 45, 60];
-
-/**
- * What the quick log starts on: the activity and minutes logged last, since a
- * daily walk is the same walk. The minutes offered are the usual four, with
- * theirs in place of its neighbours when it is none of them.
- */
-export const quickCardioDefaults = (
-  events: readonly HealthEvent[],
-): { activity: CardioName; minutes: number; options: number[] } => {
-  const last = events.find(
-    (event): event is HealthEvent<WorkoutMetadata> =>
-      event.type === 'WORKOUT' &&
-      (event.metadata as WorkoutMetadata).workoutType === 'cardio' &&
-      CARDIO.some((kind) => kind.value === (event.metadata as WorkoutMetadata).exercises?.[0]?.name),
-  );
-  const activity = (last?.metadata.exercises?.[0]?.name as CardioName | undefined) ?? 'Walking';
-  const lastMinutes = Math.round(last?.metadata.durationMinutes ?? 0);
-  const minutes = lastMinutes >= 5 && lastMinutes <= 180 ? lastMinutes : 30;
-  const options = USUAL_MINUTES.includes(minutes)
-    ? USUAL_MINUTES
-    : [...USUAL_MINUTES.filter((option) => Math.abs(option - minutes) > 7), minutes].sort((a, b) => a - b);
-  return { activity, minutes, options };
-};
-
-/** A distance kept in km, in the unit they read: "5 km", "3.1 mi". */
-export const distanceLabel = (km: number, unit: 'km' | 'mi'): string =>
-  `${Math.round((unit === 'mi' ? km / KM_PER_MILE : km) * 100) / 100} ${unit}`;
-
-export interface OutsidePanelProps {
-  events: readonly HealthEvent[];
-  stepGoal: number;
-  /** The unit distances are typed and shown in: miles for someone who lifts in pounds. */
-  distanceUnit: 'km' | 'mi';
-  /**
-   * Logs a walk, run, ride (or a routine, or a past activity again) of this
-   * many minutes, now. `name` is what the log is called: a routine's own name.
-   */
-  onQuickCardio: (activity: string, minutes: number, distanceKm?: number, name?: string) => Promise<void>;
-  /**
-   * Saved outdoor routines ("Morning walk": a walk, 30 min, 2 mi), as the Gym
-   * has its routines: Log logs one, now. They are made in the full logger
-   * (Other activity: pick it, give it a time, Save as a routine).
-   */
-  routines?: readonly WorkoutTemplate[];
-  onDeleteRoutine?: (id: string) => Promise<void> | void;
-  /** The full logger (swims, hikes, anything else), opened in the page; `close` puts it away. */
-  renderCardio: (close: () => void) => ReactNode;
-  /** Pulls today's steps from Apple Health. Absent where it is not connected. */
-  onSyncSteps?: () => void;
-  onOpenLog: (event: HealthEvent) => void;
-}
-
-/** "Walk", "Run", "Ride", or the activity's own name. */
-const activityLabel = (activity: string): string => CARDIO.find((kind) => kind.value === activity)?.label ?? t(activity);
-/** The quick log's button, whole: "Log 30 min walk", or "Log 5 km walk · 30 min" with a distance. */
-const quickLogLabel = (activity: CardioName, minutes: number, distance?: string): string => {
-  if (activity === 'Running') {
-    return distance ? t('Log {distance} run · {minutes} min', { distance, minutes }) : t('Log {minutes} min run', { minutes });
-  }
-  if (activity === 'Cycling') {
-    return distance ? t('Log {distance} ride · {minutes} min', { distance, minutes }) : t('Log {minutes} min ride', { minutes });
-  }
-  return distance ? t('Log {distance} walk · {minutes} min', { distance, minutes }) : t('Log {minutes} min walk', { minutes });
-};
-
-export function OutsidePanel({
-  events,
-  stepGoal,
-  distanceUnit,
-  onQuickCardio,
-  routines = [],
-  onDeleteRoutine,
-  renderCardio,
-  onSyncSteps,
-  onOpenLog,
-}: OutsidePanelProps) {
-  const task = useRoomTask();
-  const steps = useMemo(() => stepsForDay(getEventsForDay([...events], new Date())), [events]);
-  const usual = useMemo(() => quickCardioDefaults(events), [events]);
-  const [activity, setActivity] = useState<CardioName>(usual.activity);
-  const [minutes, setMinutes] = useState(usual.minutes);
-  /** Typed in their unit; optional. */
-  const [distance, setDistance] = useState<number | undefined>(undefined);
-  const [problem, setProblem] = useState<string | null>(null);
-  /** The log a "does that look right?" was asked about: the same one again goes through. */
-  const asked = useRef('');
-  const [editingRoutines, setEditingRoutines] = useState(false);
-  const recent = useMemo(
-    () =>
-      events
-        .filter(
-          (event): event is HealthEvent<WorkoutMetadata> =>
-            event.type === 'WORKOUT' && (event.metadata as WorkoutMetadata).workoutType === 'cardio',
-        )
-        .slice(0, 4),
-    [events],
-  );
-  const toKm = (typed: number) => Math.round(typed * (distanceUnit === 'mi' ? KM_PER_MILE : 1) * 1000) / 1000;
-  const distanceKm = distance && distance > 0 ? toKm(distance) : undefined;
-
-  const log = async () => {
-    // The same check the full logger makes: a typo is refused or questioned
-    // here, before it becomes a record.
-    const check = checkWorkout({ exercises: [createExercise(activity, 'cardio')], durationMinutes: minutes, distanceKm });
-    const key = `${activity}|${minutes}|${distanceKm ?? ''}`;
-    if (check?.level === 'refuse') {
-      setProblem(check.message);
-      return;
-    }
-    if (check && asked.current !== key) {
-      asked.current = key;
-      setProblem(t('{message} Tap again to log it anyway.', { message: check.message }));
-      return;
-    }
-    asked.current = '';
-    setProblem(null);
-    Keyboard.dismiss();
-    await onQuickCardio(activity, minutes, distanceKm);
-    setDistance(undefined);
-  };
-
-  return (
-    <PanelPage>
-      <PanelHeader
-        title={t('Outside')}
-        status={
-          stepGoal > 0
-            ? t('{steps} / {goal} steps', { steps: steps.toLocaleString(formatLocale()), goal: stepGoal.toLocaleString(formatLocale()) })
-            : t('{count} steps', { count: steps.toLocaleString(formatLocale()) })
-        }
-      />
-      {stepGoal > 0 ? <PanelProgress fraction={steps / stepGoal} /> : null}
-      {routines.length > 0 ? (
-        <PanelSection
-          title={t('Routines')}
-          action={onDeleteRoutine ? { label: editingRoutines ? t('Done') : t('Edit'), onPress: () => setEditingRoutines((on) => !on) } : undefined}
-        >
-          {routines.map((routine) => {
-            const routineActivity = routine.exercises[0]!.name;
-            return (
-              <PanelRow
-                key={routine.id}
-                title={t(routine.name)}
-                detail={[
-                  // "Walking · Walk" says it twice.
-                  routine.name.toLowerCase() === routineActivity.toLowerCase() ? null : activityLabel(routineActivity),
-                  routine.minutes ? t('{minutes} min', { minutes: routine.minutes }) : null,
-                  routine.distanceKm ? distanceLabel(routine.distanceKm, distanceUnit) : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                action={
-                  editingRoutines
-                    ? { label: t('Delete {name}', { name: t(routine.name) }), text: t('Delete'), onPress: () => onDeleteRoutine?.(routine.id) }
-                    : {
-                        label: t('Log {name} now', { name: t(routine.name) }),
-                        text: tx('button: log this now', 'Log'),
-                        onPress: () => onQuickCardio(routineActivity, routine.minutes ?? 30, routine.distanceKm, routine.name),
-                      }
-                }
-              />
-            );
-          })}
-        </PanelSection>
-      ) : null}
-      <PanelSection title={t('Quick log')}>
-        <PanelChips options={CARDIO} value={activity} onChange={setActivity} />
-        <PanelChips
-          options={usual.options.map((option) => ({ value: option, label: t('{minutes} min', { minutes: option }) }))}
-          value={minutes}
-          onChange={setMinutes}
-        />
-        <PanelNumberField
-          label={t('Distance')}
-          hint={t('optional')}
-          unit={distanceUnit}
-          value={distance}
-          onValue={(next) => {
-            setDistance(next);
-            setProblem(null);
-          }}
-        />
-        {problem ? <PanelEmpty>{problem}</PanelEmpty> : null}
-        <PanelButtonRow>
-          <PanelButton
-            label={quickLogLabel(activity, minutes, distanceKm ? distanceLabel(distanceKm, distanceUnit) : undefined)}
-            primary
-            onPress={log}
-          />
-        </PanelButtonRow>
-      </PanelSection>
-      <PanelButtonRow>
-        <PanelButton label={t('Other activity')} onPress={() => task.open((close) => renderCardio(close), { keepBars: true })} />
-        {onSyncSteps ? <PanelButton label={t('Sync steps')} onPress={onSyncSteps} style={{ flex: 0, flexBasis: 120 }} /> : null}
-      </PanelButtonRow>
-      <PanelSection title={t('Recent')}>
-        {recent.length === 0 ? (
-          <PanelEmpty>{t('No runs, walks or rides logged yet.')}</PanelEmpty>
-        ) : (
-          recent.map((workout) => {
-            const name = workout.metadata.name || msg('Cardio');
-            const exercises = workout.metadata.exercises ?? [];
-            // One activity logged by distance: the same again is one tap.
-            const again = exercises.length === 1 && exercises[0]!.distance ? exercises[0]!.name : null;
-            return (
-              <PanelRow
-                key={workout.id}
-                title={t(name)}
-                detail={[
-                  whenLabel(workout.occurredAt),
-                  workout.metadata.distanceKm ? distanceLabel(workout.metadata.distanceKm, distanceUnit) : null,
-                  t('{minutes} min', { minutes: workout.metadata.durationMinutes }),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                onPress={() => onOpenLog(workout)}
-                action={
-                  again
-                    ? {
-                        label: t('Log {name} again', { name: t(name) }),
-                        onPress: () => onQuickCardio(again, workout.metadata.durationMinutes, workout.metadata.distanceKm, name),
-                      }
-                    : undefined
-                }
-              />
-            );
-          })
-        )}
-      </PanelSection>
-    </PanelPage>
-  );
-}
-
-// --- Mind ------------------------------------------------------------------
-
-export interface MindPanelProps {
-  events: readonly HealthEvent[];
-  routes: MindRouteHandlers;
-  /**
-   * Opens a game that plays in the mind gym (maths, recall, word garden,
-   * countries) on its page. Every game is a page of its own, never played in
-   * the room's page: the ones with a whole screen go through `routes`.
-   */
-  openStage: (stage: MindStage) => void;
-}
-
-export function MindPanel({ events, routes, openStage }: MindPanelProps) {
-  const play = (game: MindGameEntry) => {
-    const { launch } = game;
-    if (launch.kind === 'stage') openStage(launch.stage);
-    else routes[launch.route]?.();
-  };
-  const { played, games, featured } = useMemo(() => {
-    const day = new Date();
-    const playedToday = mindGamesPlayedOn([...events], day);
-    const available = availableMindGames(MIND_GAMES, routes);
-    return { played: playedToday, games: available, featured: featuredMindGame(available, toDateKey(day), playedToday) };
-  }, [events, routes]);
-  const playedCount = games.filter((game) => isMindGamePlayed(game, played)).length;
-  return (
-    <PanelPage>
-      <PanelHeader
-        title={t('Mind')}
-        status={playedCount > 0 ? t('{played} of {total} played today', { played: playedCount, total: games.length }) : t('Nothing played today')}
-      />
-      {featured ? (
-        <PanelButtonRow>
-          <PanelButton label={t('Play {game} · {minutes} min', { game: featured.name, minutes: featured.minutes })} primary onPress={() => play(featured)} />
-        </PanelButtonRow>
-      ) : null}
-      <PanelSection title={t('All games')}>
-        {games
-          .filter((game) => game !== featured)
-          .map((game) => (
-            <PanelRow
-              key={game.id}
-              title={game.name}
-              detail={`${t('{minutes} min', { minutes: game.minutes })} · ${game.blurb}`}
-              done={isMindGamePlayed(game, played)}
-              onPress={() => play(game)}
-            />
-          ))}
-      </PanelSection>
-    </PanelPage>
-  );
 }

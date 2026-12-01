@@ -4,6 +4,8 @@ import {
   type FriendRequest,
   type FriendRequestStatus,
   type PetState,
+  type EvolvedBuild,
+  evolvedBuildOf,
   type RecentActivitySignal,
   type FriendReaction,
   type BlockedUser,
@@ -76,23 +78,21 @@ const toRecentActivitySignal = (row: RecentActivityRow): RecentActivitySignal =>
  */
 type FriendPetRow = Omit<
   PetState,
-  'userId' | 'lastEventAt' | 'pushingStrength' | 'pullingStrength' | 'legStrength' | 'mind' | 'adoptedAt' | 'evolvedBuild' | 'earnedBuilds' | 'chosenBuild' | 'showBase' | 'mindSessions'
+  'userId' | 'lastEventAt' | 'pushingStrength' | 'pullingStrength' | 'legStrength' | 'adoptedAt' | 'evolvedBuild' | 'earnedBuilds' | 'chosenBuild' | 'showBase'
 > & {
   user_id: string;
   last_event_at: string | null;
   pushing_strength: number;
   pulling_strength: number;
   leg_strength: number;
-  mind: number | null;
   adopted_at: string | null;
   created_at: string | null;
   /** Absent until 20260930120000 has run. */
-  evolved_build?: PetState['evolvedBuild'] | null;
-  earned_builds?: PetState['earnedBuilds'] | null;
-  chosen_build?: PetState['chosenBuild'] | null;
+  evolved_build?: string | null;
+  earned_builds?: string[] | null;
+  chosen_build?: string | null;
   /** Absent until the pet-collection migration has run. */
   show_base?: boolean | null;
-  mind_sessions?: number | null;
 };
 
 const toPetState = (row: FriendPetRow): PetState => ({
@@ -102,13 +102,12 @@ const toPetState = (row: FriendPetRow): PetState => ({
   pushingStrength: row.pushing_strength,
   pullingStrength: row.pulling_strength,
   legStrength: row.leg_strength,
-  mind: row.mind ?? 20,
   breed: row.breed ?? undefined,
-  evolvedBuild: row.evolved_build ?? undefined,
-  earnedBuilds: row.earned_builds ?? undefined,
-  chosenBuild: row.chosen_build ?? undefined,
+  // A retired build (the mind games' scholar) reads as never earned.
+  evolvedBuild: evolvedBuildOf(row.evolved_build),
+  earnedBuilds: row.earned_builds?.map(evolvedBuildOf).filter((build): build is EvolvedBuild => Boolean(build)),
+  chosenBuild: evolvedBuildOf(row.chosen_build),
   showBase: row.show_base || undefined,
-  mindSessions: row.mind_sessions ?? 0,
   // Read-only display of a friend's pet has no need for the exact adoption-date
   // repair `SupabaseRepository.loadPet` does for the owner's own pet -- falling
   // back to `created_at`, then now, is close enough for a view a friend cannot

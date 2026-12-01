@@ -36,7 +36,7 @@ it('every history calculation survives every clock change', () => {
           if (at.getTime() > now.getTime()) at.setTime(now.getTime() - 60_000);
           return [
             { id: `s${n}`, userId: 'u', occurredAt: at.toISOString(), type: 'STEP_ACTIVITY', source: 'manual', metadata: { steps: 12_000 } },
-            { id: `m${n}`, userId: 'u', occurredAt: at.toISOString(), type: 'BRAIN_TRAINING', source: 'manual', metadata: { game: 'reading', xpAwarded: 5 } },
+            { id: `w${n}`, userId: 'u', occurredAt: at.toISOString(), type: 'WORKOUT', source: 'manual', metadata: { workoutType: 'run', durationMinutes: 30 } },
           ] as core.HealthEvent[];
         }).flat();
         const label = `${zone} ${now.toString()}`;
@@ -51,7 +51,7 @@ it('every history calculation survives every clock change', () => {
         const took = Date.now() - started;
         checks += 1;
         if (took > 500) problems.push(`${label}: took ${took}ms`);
-        if (!trophies.includes('shoe') || !trophies.includes('book')) problems.push(`${label}: trophies ${trophies.join(',')}`);
+        if (!trophies.includes('shoe') || !trophies.includes('dumbbell')) problems.push(`${label}: trophies ${trophies.join(',')}`);
         if (streaks.currentStreak !== 40 || streaks.longestStreak !== 40) problems.push(`${label}: streak ${streaks.currentStreak}/${streaks.longestStreak}`);
         if (bond.silentDays !== 0) problems.push(`${label}: silentDays ${bond.silentDays}`);
       }

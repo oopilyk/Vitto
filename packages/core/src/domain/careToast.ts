@@ -1,8 +1,8 @@
-import type { HealthEvent, BrainTrainingMetadata, MealMetadata, ScreenTimeMetadata, SleepMetadata, StepMetadata, WorkoutMetadata } from './health';
+import type { HealthEvent, MealMetadata, ScreenTimeMetadata, SleepMetadata, StepMetadata, WorkoutMetadata } from './health';
 import type { PetDelta } from './pet';
 import type { FoodEffect } from './foodEffects';
 import { waterMlOf } from './hydration';
-import { msg, t, tn, tx, type Params } from '../i18n';
+import { t, tn, tx, type Params } from '../i18n';
 
 /**
  * The confirmation shown the moment a care moment is logged: what was recorded,
@@ -43,18 +43,6 @@ export const formatCount = (value: number): string => {
 const formatHours = (minutes: number): string => {
   const hours = Math.round((Math.max(0, minutes) / 60) * 10) / 10;
   return `${Number.isInteger(hours) ? hours : hours.toFixed(1)}h`;
-};
-
-// English here, translated where a sentence is built: `describeLoggedEvent` also writes the companion's English copy.
-const BRAIN_GAME_TITLE: Record<BrainTrainingMetadata['game'], string> = {
-  math: msg('Quick maths'),
-  reading: msg('Read and recall'),
-  wordPuzzle: msg('Word puzzle'),
-  wordGarden: msg('Word garden'),
-  spellingBee: msg('Word garden'),
-  countryGuess: msg('Guess the country'),
-  fourCorners: msg('Four Corners'),
-  petJeopardy: msg('Pet Jeopardy'),
 };
 
 /**
@@ -121,27 +109,6 @@ export const describeLoggedEvent = (event: HealthEvent, language: 'app' | 'engli
         ? t('Meal logged · {calories} kcal', { calories: formatCount(calories as number) })
         : t('Meal logged');
     }
-    case 'BRAIN_TRAINING': {
-      const { game, correct, total, wordsFound, rank, roundOutcomes } = event.metadata as BrainTrainingMetadata;
-      const title = BRAIN_GAME_TITLE[game] ? t(BRAIN_GAME_TITLE[game]) : t('Brain training');
-      if (game === 'wordPuzzle' && roundOutcomes?.length === 1) {
-        const [round] = roundOutcomes;
-        return round!.solved
-          ? t('{game}: solved in {guesses}', { game: title, guesses: round!.guessesUsed })
-          : t('{game}: not solved today', { game: title });
-      }
-      if (game === 'wordGarden' || game === 'spellingBee') {
-        const words = Math.max(0, Math.round(wordsFound ?? 0));
-        // The rank is stored with the session in English (wordGarden.ts): translated here, where it is shown.
-        return rank
-          ? tn(words, '{game}: {rank} · {count} word', '{game}: {rank} · {count} words', { game: title, rank: t(rank) })
-          : tn(words, '{game}: {count} word', '{game}: {count} words', { game: title });
-      }
-      if (game === 'countryGuess') {
-        return total > 0 ? t('{game}: {correct}/{total} solved', { game: title, correct, total }) : t('{game} logged', { game: title });
-      }
-      return total > 0 ? t('{game}: {correct}/{total} correct', { game: title, correct, total }) : t('{game} logged', { game: title });
-    }
     case 'SLEEP': {
       const { asleepMinutes } = event.metadata as SleepMetadata;
       return t('{duration} of sleep logged', { duration: formatHours(asleepMinutes) });
@@ -176,8 +143,6 @@ const STAT_LABEL: Record<Exclude<keyof PetDelta, 'xp'>, string> = {
   legStrength: tx('pet stat after a signed number, as in "+3 energy"', 'legs'),
   endurance: tx('pet stat after a signed number, as in "+3 energy"', 'endurance'),
   recovery: tx('pet stat after a signed number, as in "+3 energy"', 'recovery'),
-  mindSessions: tx('pet stat after a signed number, as in "+3 energy"', 'mind session'),
-  mind: tx('pet stat after a signed number, as in "+3 energy"', 'mind'),
 };
 
 const STAT_ORDER = Object.keys(STAT_LABEL) as (keyof typeof STAT_LABEL)[];

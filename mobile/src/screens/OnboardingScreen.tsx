@@ -154,7 +154,6 @@ const CARE_AREA_CHOICE: Record<CareArea, { label: string; detail: (pet: string) 
   nutrition: { label: t('Food'), detail: (pet) => t('Log your meals. Skip them and {pet} gets hungry.', { pet }), stats: t('+ Hunger · Energy · Health') },
   training: { label: t('Workouts'), detail: () => t('Log your training sessions.'), stats: t('+ Strength · Endurance · Vitality') },
   movement: { label: t('Steps'), detail: () => t('Sync your daily steps.'), stats: t('+ Vitality · Endurance') },
-  mind: { label: t('Mind games'), detail: (pet) => t('Play quick games. Skip them and {pet} gets foggy.', { pet }), stats: t('+ Mind') },
 };
 
 /** Ages as ranges, the way you would say it out loud; each lands on a representative age. */

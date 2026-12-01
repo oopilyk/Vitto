@@ -72,7 +72,7 @@ describe('the catalogs', () => {
   const { keys } = extract() as { keys: Map<string, string[]> };
 
   it('finds the strings in the source', () => {
-    expect(keys.size).toBeGreaterThan(3000);
+    expect(keys.size).toBeGreaterThan(2500);
     expect(keys.has('Log meal')).toBe(true);
   });
 

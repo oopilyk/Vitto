@@ -92,11 +92,11 @@ describe('toPetAvatarActivityProps', () => {
   });
 
   it('leaves analyzing and noticing under the ailment, same as PetAvatar leaves analyzing', () => {
-    const foggy = assessCondition({ ...pet, mind: 3 });
-    expect(foggy.primary).toBe('foggy');
+    const exhausted = assessCondition({ ...pet, energy: 8 });
+    expect(exhausted.primary).toBe('exhausted');
 
-    expect(animationForInteraction({ kind: 'analyzing' }, 'content', foggy)).toBe('unwell');
-    expect(animationForInteraction({ kind: 'noticing' }, 'content', foggy)).toBe('unwell');
+    expect(animationForInteraction({ kind: 'analyzing' }, 'content', exhausted)).toBe('rest');
+    expect(animationForInteraction({ kind: 'noticing' }, 'content', exhausted)).toBe('rest');
   });
 
   it('agrees with PetAvatar.animationFor on every ailment pose', () => {
@@ -104,11 +104,10 @@ describe('toPetAvatarActivityProps', () => {
     // PetAvatar.tsx's own -- see the note on `interactionAnimation.ts` for
     // why there are two.
     const ailmentOverrides: Record<string, Partial<typeof pet>> = {
-      dying: { health: 5, nutrition: 4, energy: 8, happiness: 12, mind: 3 },
+      dying: { health: 5, nutrition: 4, energy: 8, happiness: 12 },
       starving: { nutrition: 4 },
       exhausted: { energy: 8 },
       sad: { happiness: 12 },
-      foggy: { mind: 3 },
     };
 
     for (const [ailment, overrides] of Object.entries(ailmentOverrides)) {

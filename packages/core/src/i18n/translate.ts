@@ -163,14 +163,6 @@ export const listOf = (items: readonly string[]): string => items.join(tx('betwe
 export const isCjk = (): boolean => getLocale() === 'zh-Hans';
 
 /**
- * Whether the daily word puzzle (and Word Garden) is offered. Both are built on
- * English words; they are offered in every language, as English word games,
- * and every way into them still asks this, so they can be switched off for a
- * language in one place.
- */
-export const wordPuzzleAvailable = (): boolean => true;
-
-/**
  * The pet's spoken voice has English voices only, and reads other languages
  * wrongly: where this is false the pet does not speak aloud, and nothing
  * offers that it will (Settings, the Plus comparison).

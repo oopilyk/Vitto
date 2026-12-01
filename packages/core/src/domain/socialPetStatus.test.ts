@@ -19,7 +19,6 @@ const pet = (over: Partial<ReturnType<typeof createPet>> = {}) => ({
   nutrition: 80,
   energy: 80,
   happiness: 80,
-  mind: 80,
   ...over,
 });
 
@@ -81,16 +80,16 @@ describe('deriveSocialPetStatus', () => {
   });
 
   it('surfaces the mood/ailment chip independently of activity', () => {
-    const status = deriveSocialPetStatus(pet({ mind: 5 }), [signal('WORKOUT', minutesAgo(5))], NOW);
+    const status = deriveSocialPetStatus(pet({ happiness: 10 }), [signal('WORKOUT', minutesAgo(5))], NOW);
     expect(status.activity).toBe('workout');
-    expect(status.moodLabel).toBe(getStatusEffects(pet({ mind: 5 }))[0]?.label);
-    expect(status.moodLabel).toBe('Foggy');
+    expect(status.moodLabel).toBe(getStatusEffects(pet({ happiness: 10 }))[0]?.label);
+    expect(status.moodLabel).toBe('Lonely');
   });
 
   it('has no mood label when nothing is notable either way', () => {
     // Mid-range stats: no ailment threshold crossed, and not high enough to
     // count as thriving either -- the genuinely neutral case.
-    const neutral = pet({ health: 50, nutrition: 50, energy: 50, happiness: 50, mind: 50 });
+    const neutral = pet({ health: 50, nutrition: 50, energy: 50, happiness: 50 });
     const status = deriveSocialPetStatus(neutral, [], NOW);
     expect(status.moodLabel).toBeNull();
   });
@@ -106,7 +105,6 @@ describe('deriveSocialPetStatus', () => {
       ['MEAL', 'eating'],
       ['STEP_ACTIVITY', 'walking'],
       ['SLEEP', 'sleeping'],
-      ['BRAIN_TRAINING', 'training'],
       ['SCREEN_TIME', 'relaxing'],
       ['HYDRATION', 'relaxing'],
       ['MANUAL_ACTIVITY', 'relaxing'],
@@ -122,8 +120,7 @@ describe('deriveSocialPetStatus', () => {
     const rooms: Array<[RecentActivitySignal['type'], string]> = [
       ['WORKOUT', 'gym'],
       ['MEAL', 'kitchen'],
-      ['STEP_ACTIVITY', 'outdoors'],
-      ['BRAIN_TRAINING', 'study'],
+      ['STEP_ACTIVITY', 'home'],
     ];
     for (const [type, place] of rooms) {
       const status = deriveSocialPetStatus(pet(), [signal(type, minutesAgo(5))], NOW);
@@ -145,7 +142,7 @@ describe('deriveSocialPetStatus', () => {
 
   it('carries a toned health read that always has a value', () => {
     // Healthy: nothing wrong, nothing outstanding.
-    const neutral = pet({ health: 50, nutrition: 50, energy: 50, happiness: 50, mind: 50 });
+    const neutral = pet({ health: 50, nutrition: 50, energy: 50, happiness: 50 });
     expect(deriveSocialPetStatus(neutral, [], NOW).health).toEqual({
       level: 'healthy',
       label: 'Healthy',
@@ -166,7 +163,7 @@ describe('deriveSocialPetStatus', () => {
   });
 
   it('deriveSocialHealth agrees with the status field and with getStatusEffects labels', () => {
-    const foggy = pet({ mind: 5 });
+    const foggy = pet({ });
     expect(deriveSocialHealth(foggy)).toEqual(deriveSocialPetStatus(foggy, [], NOW).health);
     expect(deriveSocialHealth(foggy).label).toBe(getStatusEffects(foggy)[0]?.label);
   });
@@ -176,7 +173,6 @@ describe('deriveSocialPetStatus', () => {
     expect(SOCIAL_ACTIVITY_POSE.eating).toBe('eating');
     expect(SOCIAL_ACTIVITY_POSE.walking).toBe('exploring');
     expect(SOCIAL_ACTIVITY_POSE.sleeping).toBeUndefined();
-    expect(SOCIAL_ACTIVITY_POSE.training).toBeUndefined();
     expect(SOCIAL_ACTIVITY_POSE.relaxing).toBeUndefined();
     expect(SOCIAL_ACTIVITY_POSE.idle).toBeUndefined();
   });

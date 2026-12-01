@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type BodyProfile, type BrainTrainingMetadata, FOCUS_AREAS, type FocusArea, type HealthEvent, type MealMetadata, calculateMacroTargets, calculateStreaks, cmToFeetAndInches, convertHeightToFeetAndInches, convertWeightValue, estimateCaloriesBurned, feetAndInchesToCm, getEventsForDay, getMealsForDay, parseNumberInput, planForGoal, sumMealMacros } from '@vitto/core';
+import { type BodyProfile, FOCUS_AREAS, type FocusArea, type HealthEvent, type MealMetadata, calculateMacroTargets, calculateStreaks, cmToFeetAndInches, convertHeightToFeetAndInches, convertWeightValue, estimateCaloriesBurned, feetAndInchesToCm, getEventsForDay, getMealsForDay, parseNumberInput, planForGoal, sumMealMacros } from '@vitto/core';
 import { NutrientRing } from "./NutrientRing";
 import { MealDiaryRow } from "./MealDiaryRow";
 import { ActivityCalendar } from "./ActivityCalendar";
@@ -38,7 +38,6 @@ export function ProfilePage({
   const changeHeightUnit = (nextUnit: BodyProfile["heightUnit"]) => update("heightUnit", nextUnit);
   const meals = events.filter((event) => event.type === "MEAL").length;
   const workouts = events.filter((event) => event.type === "WORKOUT").length;
-  const mindSessions = events.filter((event) => event.type === "BRAIN_TRAINING").length;
   const today = new Date();
   const todaysEvents = getEventsForDay(events, today);
   const todaysMeals = getMealsForDay(events, today);
@@ -49,11 +48,6 @@ export function ProfilePage({
   const describeEvent = (event: HealthEvent): string => {
   if (event.type === "WORKOUT") return "Workout";
   if (event.type === "STEP_ACTIVITY") return "Steps";
-  if (event.type === "BRAIN_TRAINING") {
-    const session = event.metadata as BrainTrainingMetadata;
-    const game = session.game === "math" ? "Quick maths" : "Read and recall";
-    return `${game} · ${session.score} mind score`;
-  }
   return "Healthy moment";
 };
 
@@ -61,7 +55,6 @@ const FOCUS_LABEL: Record<FocusArea, string> = {
   nutrition: "Eat better",
   training: "Get stronger",
   movement: "Move more",
-  mind: "Sharpen my mind",
 };
 
 const HISTORY_PAGE_SIZE = 20;
@@ -377,10 +370,6 @@ const HISTORY_PAGE_SIZE = 20;
             <span>
               <b>{workouts}</b>
               <small>workouts</small>
-            </span>
-            <span>
-              <b>{mindSessions}</b>
-              <small>mind sessions</small>
             </span>
             <span>
               <b>{events.length}</b>

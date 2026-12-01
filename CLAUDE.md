@@ -57,9 +57,8 @@ read it before adding or changing any text a person can see.
   drawn.
 - `packages/core/src/companion` is copied to the server and cannot import
   `i18n`; the pet's AI is told the app's language through `LifeContext.language`.
-- The language is the phone's (iOS: Settings > Vitto > Language). The word
-  games and the pet's spoken voice are English only and hidden elsewhere
-  (`wordPuzzleAvailable`, `petSpeechAvailable`).
+- The language is the phone's (iOS: Settings > Vitto > Language). The pet's
+  spoken voice is English only and hidden elsewhere (`petSpeechAvailable`).
 - Spanish runs a third longer than English and Chinese has no pixel-font
   glyphs: check a changed screen in all three languages (README, "Checking").
 

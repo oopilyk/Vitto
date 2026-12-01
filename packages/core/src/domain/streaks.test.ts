@@ -7,7 +7,7 @@ import {
   isQualifyingStreakEvent,
   setDevFreezeGrant,
 } from './streaks';
-import type { BrainTrainingMetadata, HealthEvent, HealthEventType, SleepMetadata } from './health';
+import type { HealthEvent, HealthEventType, SleepMetadata } from './health';
 
 const makeEvent = (occurredAt: string): HealthEvent => ({
   id: occurredAt,
@@ -38,16 +38,6 @@ const workout = (occurredAt: string) => event('WORKOUT', occurredAt, { workoutTy
 const steps = (occurredAt: string, count: number) => event('STEP_ACTIVITY', occurredAt, { steps: count });
 const sleep = (occurredAt: string) =>
   event<SleepMetadata>('SLEEP', occurredAt, { asleepMinutes: 420, night: occurredAt.slice(0, 10) });
-const mind = (occurredAt: string, over: Partial<BrainTrainingMetadata> = {}) =>
-  event<BrainTrainingMetadata>('BRAIN_TRAINING', occurredAt, {
-    game: 'math',
-    correct: 8,
-    total: 10,
-    durationSeconds: 90,
-    score: 80,
-    ...over,
-  });
-
 describe('calculateStreaks', () => {
   it('counts today toward the current streak when today already has activity', () => {
     const today = new Date(2026, 7, 28);
@@ -99,10 +89,9 @@ describe('calculateStreaks', () => {
 });
 
 describe('isQualifyingStreakEvent', () => {
-  it('qualifies a meal, a workout, and a mind session regardless of magnitude', () => {
+  it('qualifies a meal and a workout regardless of magnitude', () => {
     expect(isQualifyingStreakEvent(meal('2026-09-10T12:00:00'))).toBe(true);
     expect(isQualifyingStreakEvent(workout('2026-09-10T07:00:00'))).toBe(true);
-    expect(isQualifyingStreakEvent(mind('2026-09-10T20:00:00'))).toBe(true);
   });
 
   it('qualifies a step reading only once it is meaningful, not any nonzero count', () => {
@@ -132,7 +121,6 @@ describe('calculateQualifyingStreaks', () => {
     const today = new Date(2026, 8, 10);
     expect(calculateQualifyingStreaks([meal('2026-09-10T12:00:00')], today).currentStreak).toBe(1);
     expect(calculateQualifyingStreaks([workout('2026-09-10T07:00:00')], today).currentStreak).toBe(1);
-    expect(calculateQualifyingStreaks([mind('2026-09-10T20:00:00')], today).currentStreak).toBe(1);
     expect(calculateQualifyingStreaks([steps('2026-09-10T18:00:00', 8500)], today).currentStreak).toBe(1);
   });
 
@@ -142,7 +130,6 @@ describe('calculateQualifyingStreaks', () => {
       meal('2026-09-10T08:00:00'),
       workout('2026-09-10T12:00:00'),
       steps('2026-09-10T18:00:00', 8000),
-      mind('2026-09-10T20:00:00'),
       meal('2026-09-10T21:00:00'),
     ];
     expect(calculateQualifyingStreaks(events, today).currentStreak).toBe(1);
@@ -164,14 +151,7 @@ describe('calculateQualifyingStreaks', () => {
     expect(calculateQualifyingStreaks([meal('2026-09-10T08:00:00')], today).currentStreak).toBe(1);
   });
 
-  it('credits a late-night word puzzle to the puzzle day, not the clock day it was finished on', () => {
-    const today = new Date(2026, 8, 10);
-    // Started before midnight, finished just after -- but its puzzleDate says
-    // it belongs to the 10th.
-    const events = [mind('2026-09-11T00:03:00', { game: 'wordPuzzle', puzzleDate: '2026-09-10' })];
-    expect(calculateQualifyingStreaks(events, today).activeDateKeys.has('2026-09-10')).toBe(true);
-    expect(calculateQualifyingStreaks(events, today).activeDateKeys.has('2026-09-11')).toBe(false);
-  });
+
 });
 
 describe('calculateStreakStatus', () => {

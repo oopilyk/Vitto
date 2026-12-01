@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { tParts, type Params } from '@vitto/core';
 
-export { dictationLanguage, formatLocale, getLocale, isCjk, listOf, msg, petSpeechAvailable, t, tn, tx, wordPuzzleAvailable } from '@vitto/core';
+export { dictationLanguage, formatLocale, getLocale, isCjk, listOf, msg, petSpeechAvailable, t, tn, tx } from '@vitto/core';
 
 /**
  * A translated sentence with something other than plain text inside it: a

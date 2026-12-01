@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import { t, wordPuzzleAvailable } from '../i18n';
+import { t } from '../i18n';
 import { RETRO_BORDER_WIDTH, RETRO_RADIUS, retroPressed, retroShadow } from '../petWorld/retroStyle';
 import { fonts, themedStyles, world } from '../theme';
 
@@ -16,7 +16,7 @@ import { fonts, themedStyles, world } from '../theme';
  * than guessing coordinates that would drift between phones.
  */
 
-export type TourTargetId = 'kitchen' | 'gym' | 'outside' | 'study' | 'today' | 'chat' | 'level' | 'account' | 'personality' | 'petSwitch';
+export type TourTargetId = 'kitchen' | 'gym' | 'today' | 'chat' | 'level' | 'account' | 'personality' | 'petSwitch';
 
 /** A page off the main screen that a step is shown on; the host opens it (see FirstRunTour's onPage). */
 export type TourPage = 'personality';
@@ -82,20 +82,7 @@ export const tourSteps = (petName: string, plus: boolean): TourStep[] => [
   {
     target: 'gym',
     title: t('The gym'),
-    body: t('Tap here, then Log workout after you train. Every session makes me stronger.'),
-  },
-  {
-    target: 'outside',
-    title: t('Outside'),
-    body: t('Log your runs and walks out here. Connect Apple Health and your steps come in on their own.'),
-  },
-  {
-    target: 'study',
-    title: t('The study'),
-    // The word puzzle is English only (see wordPuzzleAvailable), so only English promises it.
-    body: wordPuzzleAvailable()
-      ? t('Play a quick mind game in here each day: word puzzles, trivia and more. They keep my mind sharp!')
-      : t('Play a quick mind game in here each day: trivia and more. They keep my mind sharp!'),
+    body: t('Log your workouts here, runs, walks and rides included. Every session makes me stronger.'),
   },
   {
     target: 'today',

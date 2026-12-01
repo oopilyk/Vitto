@@ -46,7 +46,6 @@ const FOCUS_COPY: Record<FocusArea, { label: string; detail: string }> = {
   nutrition: { label: 'Eat better', detail: 'Meals, macros, and daily fuel' },
   training: { label: 'Get stronger', detail: 'Workouts and progress over time' },
   movement: { label: 'Move more', detail: 'Steps and everyday activity' },
-  mind: { label: 'Sharpen my mind', detail: 'Focus sessions and reading' },
 };
 
 export function Onboarding({ name, onNameChange, profile, onUpdate, onAdopt, error, onSignOut }: OnboardingProps) {

@@ -45,7 +45,7 @@ export type RelationshipLevel = (typeof RELATIONSHIP_LEVELS)[number];
 export const COMPANION_EVENT_TYPES = [
   'WORKOUT_COMPLETED', 'STEP_GOAL_REACHED', 'SLEEP_GOAL_REACHED', 'POOR_SLEEP', 'HEALTHY_MEAL_LOGGED',
   'USER_OPENED_APP', 'USER_SENT_MESSAGE', 'USER_RETURNED_AFTER_ABSENCE',
-  'MEAL_LOGGED', 'STEPS_LOGGED', 'SLEEP_LOGGED', 'BRAIN_GAME_PLAYED', 'LEVEL_UP', 'WATER_GOAL_REACHED',
+  'MEAL_LOGGED', 'STEPS_LOGGED', 'SLEEP_LOGGED', 'LEVEL_UP', 'WATER_GOAL_REACHED',
 ] as const;
 export type CompanionEventType = (typeof COMPANION_EVENT_TYPES)[number];
 
@@ -129,8 +129,8 @@ export interface UserPattern {
  * own pet thinks your day looked like.
  */
 /** A kind of care the person has switched off. */
-export type SkippedCare = 'food' | 'workouts' | 'steps' | 'mind';
-export const SKIPPABLE_CARE: readonly SkippedCare[] = ['food', 'workouts', 'steps', 'mind'];
+export type SkippedCare = 'food' | 'workouts' | 'steps';
+export const SKIPPABLE_CARE: readonly SkippedCare[] = ['food', 'workouts', 'steps'];
 
 /** The languages the app is shown in, other than English. */
 export type CompanionLanguage = 'es' | 'zh-Hans';
@@ -176,7 +176,7 @@ export interface LifeContext {
   /** Energy (sleep and food), 0..1. Absent from an older app; read as comfortable. */
   charge?: number;
   /** Body needs, 0..100. `energy` is Vitality, as above. */
-  needs: { nutrition: number; energy: number; happiness: number; mind: number };
+  needs: { nutrition: number; energy: number; happiness: number };
   /** How it has been going lately — see `bondFor`. Closeness is separate. */
   bond: 'devoted' | 'warm' | 'neutral' | 'wary' | 'sulking';
   silentDays: number;
@@ -207,7 +207,6 @@ export interface LifeContext {
      * older clients.
      */
     plan?: { day: number; of: number; routine?: string; exercises?: string[] };
-    mindSessions: number;
     sleepHoursLastNight: number | null;
     careStreakDays: number;
     loggedSomethingToday: boolean;

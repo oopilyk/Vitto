@@ -35,7 +35,7 @@ export interface RecentActivitySignal {
  * growing this union, so the rendering layer (PetAvatar's existing activity
  * flags -- see `SOCIAL_ACTIVITY_POSE`) never has to grow to match it.
  */
-export type SocialActivity = 'workout' | 'eating' | 'walking' | 'sleeping' | 'training' | 'relaxing' | 'idle';
+export type SocialActivity = 'workout' | 'eating' | 'walking' | 'sleeping' | 'relaxing' | 'idle';
 
 export interface SocialPetStatus {
   /** What to show as the pet's current pose/read. */
@@ -56,7 +56,7 @@ export interface SocialPetStatus {
   /**
    * The pet's current mood/ailment chip, straight from `getStatusEffects` --
    * kept alongside activity rather than duplicated, so a friend's
-   * "Foggy"/"Thriving" chip always agrees with the one the pet's own
+   * "Lonely"/"Thriving" chip always agrees with the one the pet's own
    * dashboard would show. `null` when nothing is notable either way.
    *
    * @deprecated Superseded by `health`, which always has a value (down to a
@@ -85,22 +85,20 @@ export interface SocialPetStatus {
  * `EnvironmentId` set (`home` is its `main`/living-room scene) so the client can
  * map it straight onto a scene without a translation table.
  */
-export type SocialPetPlace = 'home' | 'kitchen' | 'gym' | 'outdoors' | 'study';
+export type SocialPetPlace = 'home' | 'kitchen' | 'gym';
 
 export const SOCIAL_PLACE_LABEL: Record<SocialPetPlace, string> = {
   home: t('At home'),
   kitchen: t('In the kitchen'),
   gym: t('At the gym'),
-  outdoors: t('Outdoors'),
-  study: t('In the study'),
 };
 
 /** The room each activity implies, when that activity is live. */
 const PLACE_BY_ACTIVITY: Record<SocialActivity, SocialPetPlace> = {
   workout: 'gym',
   eating: 'kitchen',
-  walking: 'outdoors',
-  training: 'study',
+  // Runs and rides are workouts (the gym); a walk is steps, from home.
+  walking: 'home',
   sleeping: 'home',
   relaxing: 'home',
   idle: 'home',
@@ -126,7 +124,6 @@ const HEALTH_TONE: Record<StatusEffect['id'], SocialHealthTone> = {
   starving: 'bad',
   exhausted: 'warn',
   sad: 'warn',
-  foggy: 'warn',
   sleepy: 'neutral',
   sluggish: 'neutral',
   thriving: 'good',
@@ -154,7 +151,6 @@ const ACTIVITY_BY_EVENT_TYPE: Partial<Record<HealthEventType, SocialActivity>> =
   MEAL: 'eating',
   STEP_ACTIVITY: 'walking',
   SLEEP: 'sleeping',
-  BRAIN_TRAINING: 'training',
   SCREEN_TIME: 'relaxing',
   HYDRATION: 'relaxing',
   MANUAL_ACTIVITY: 'relaxing',
@@ -165,7 +161,6 @@ const LIVE_HEADLINE: Record<SocialActivity, string> = {
   eating: t('Having a meal'),
   walking: t('Out for a walk'),
   sleeping: t('Sleeping'),
-  training: t('Training their mind'),
   relaxing: t('Taking it easy'),
   idle: t('Around'),
 };
@@ -175,7 +170,6 @@ const RECENT_HEADLINE: Record<SocialActivity, string> = {
   eating: t('Ate a meal earlier'),
   walking: t('Went for a walk earlier'),
   sleeping: t('Slept recently'),
-  training: t('Trained their mind earlier'),
   relaxing: t('Checked in earlier'),
   idle: t('Was around earlier'),
 };
@@ -184,7 +178,7 @@ const RECENT_HEADLINE: Record<SocialActivity, string> = {
 type PetAvatarPose = 'eating' | 'workout' | 'exploring';
 
 /**
- * Activities with no matching pose (sleeping/training/relaxing/idle) map to
+ * Activities with no matching pose (sleeping/relaxing/idle) map to
  * nothing here on purpose: PetAvatar already renders mood/ailment poses
  * (sleepy, foggy, ...) straight from the pet's own stats, so leaving these
  * activities un-posed lets that existing, correct rendering show through

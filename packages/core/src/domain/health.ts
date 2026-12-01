@@ -7,7 +7,6 @@ export const CARE_EVENT_TYPES = [
   'STEP_ACTIVITY',
   'WORKOUT',
   'MEAL',
-  'BRAIN_TRAINING',
   'SLEEP',
   'SCREEN_TIME',
   'HYDRATION',
@@ -24,6 +23,14 @@ export type CareEventType = (typeof CARE_EVENT_TYPES)[number];
 export const HEALTH_EVENT_TYPES = [...CARE_EVENT_TYPES, 'BODY_WEIGHT'] as const;
 
 export type HealthEventType = (typeof HEALTH_EVENT_TYPES)[number];
+
+/**
+ * Whether a stored row is a kind of log the app still has. Old rows can carry
+ * types since retired (the mind games' `BRAIN_TRAINING`): every place that
+ * reads events from storage drops those rather than handing them on.
+ */
+export const isHealthEventType = (type: unknown): type is HealthEventType =>
+  typeof type === 'string' && (HEALTH_EVENT_TYPES as readonly string[]).includes(type);
 
 /**
  * Where an event came from. `device` is the phone itself rather than a health
@@ -190,74 +197,6 @@ export interface ScreenTimeMetadata {
    * without each re-deriving it. Undefined whenever `budgetMinutes` is.
    */
   withinBudget?: boolean;
-}
-
-export interface WordPuzzleRoundOutcome {
-  length: number;
-  solved: boolean;
-  guessesUsed: number;
-}
-
-export interface CountryGuessRoundOutcome {
-  /** ISO 3166-1 alpha-2 code of the country that was the answer. */
-  code: string;
-  solved: boolean;
-  guessesUsed: number;
-}
-
-export interface BrainTrainingMetadata {
-  /** `spellingBee` is the word garden's former name, kept so old events still read. */
-  game:
-    | 'math'
-    | 'reading'
-    | 'wordPuzzle'
-    | 'wordGarden'
-    | 'spellingBee'
-    | 'countryGuess'
-    | 'fourCorners'
-    | 'petJeopardy';
-  /**
-   * How well it went, 0..`total`. For the question games this is answers right; for
-   * the word garden it is points earned towards the "full bloom" bar, so that
-   * `correct / total` reads as progress for every game alike.
-   */
-  correct: number;
-  total: number;
-  durationSeconds: number;
-  score: number;
-  bestStreak?: number;
-  passageId?: string;
-  passageTitle?: string;
-  puzzleDate?: string;
-  generatorVersion?: number;
-  roundOutcomes?: WordPuzzleRoundOutcome[];
-  /** Word garden: the six letters played, seed letter first. */
-  letters?: string;
-  wordsFound?: number;
-  points?: number;
-  maxPoints?: number;
-  /** Word garden: the growth stage reached. */
-  rank?: string;
-  /** Word garden: the highest run multiplier hit in the session. */
-  bestMultiplier?: number;
-  countryOutcomes?: CountryGuessRoundOutcome[];
-  /**
-   * An exact xp figure for this session, overriding the accuracy-and-duration
-   * formula in `brainTrainingXp`. Absent for every game whose reward really is a
-   * function of how well it went — which is all of them but one.
-   *
-   * Pet Jeopardy needs it because its reward is not derivable from `correct` and
-   * `total`: the player *chooses* the stake on the final question, so two
-   * sessions with identical accuracy can be worth legitimately different
-   * amounts. Stating the number here keeps the pet engine the only thing that
-   * awards xp (it still reads this through `brainTrainingXp`) while letting the
-   * game decide the figure. Follows the precedent `StepMetadata.xpAwarded`
-   * already set for stamping a granted amount onto an event.
-   *
-   * Clamped by `brainTrainingXp`; never negative — see `jeopardyNetXp` for why a
-   * negative xp delta must never reach `applyDelta`.
-   */
-  xpAwarded?: number;
 }
 
 export interface MealMetadata {

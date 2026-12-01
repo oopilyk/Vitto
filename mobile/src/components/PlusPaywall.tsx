@@ -220,7 +220,7 @@ export function PlusPaywall({ isDevAccount, onTierChange, onClose, onPurchased, 
       </View>
 
       <PlusComparison />
-      <Text style={styles.stillFree}>{t('Logging, workouts, steps and mind games stay free.')}</Text>
+      <Text style={styles.stillFree}>{t('Logging, workouts and steps stay free.')}</Text>
 
       {!status && !error ? <ActivityIndicator color={colors.coral} style={styles.loading} /> : null}
 

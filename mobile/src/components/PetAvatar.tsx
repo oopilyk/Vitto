@@ -99,7 +99,6 @@ const AURA_BY_AILMENT = (): Record<PetAilment, string> => ({
   starving: colors.yellow,
   exhausted: AURA_BY_MOOD.sleepy,
   sad: colors.periwinkle,
-  foggy: colors.lilac,
 });
 
 /** The body pose each ailment puts the pet in. `starving` has no art of its own. */
@@ -111,7 +110,6 @@ const ANIMATION_BY_AILMENT: Record<PetAilment, PetAnimation> = {
   starving: 'sad',
   exhausted: 'rest',
   sad: 'sad',
-  foggy: 'unwell',
 };
 
 /**

@@ -3,16 +3,14 @@ import renderer, { act } from 'react-test-renderer';
 import { EnvironmentActionRow } from '../petWorld/EnvironmentActionRow';
 import type { EnvironmentId } from '../petWorld/types';
 
-const ALL_SCENES: EnvironmentId[] = ['main', 'kitchen', 'gym', 'outside', 'study'];
+const ALL_SCENES: EnvironmentId[] = ['main', 'kitchen', 'gym'];
 
-/** The five labels in the order the bar always renders them: outside leads,
- *  living room is centre, gym to its right. */
+/** The three labels in the order the bar always renders them: food (kitchen)
+ *  leads, living room is centre, gym to its right. */
 const ORDERED_LABELS = [
-  'Go outdoors',
   'Go to the kitchen',
   'Back to the living room',
   'Go to the gym',
-  'Go to the study',
 ];
 
 const rowFor = (
@@ -45,7 +43,7 @@ const buttons = (tree: renderer.ReactTestRenderer) => {
 const tintOf = (image: renderer.ReactTestInstance) => StyleSheet.flatten(image.props.style).tintColor;
 
 describe('EnvironmentActionRow (hotbar)', () => {
-  it('always renders all five scenes, in the same fixed order, wherever the pet is', () => {
+  it('always renders all three scenes, in the same fixed order, wherever the pet is', () => {
     for (const scene of ALL_SCENES) {
       expect([...buttons(rowFor(scene)).keys()]).toEqual(ORDERED_LABELS);
     }

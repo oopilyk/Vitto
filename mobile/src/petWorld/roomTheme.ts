@@ -22,19 +22,19 @@ export const ROOM_THEME_LABEL: Record<RoomTheme, string> = {
 
 export const ROOM_THEME_DETAIL: Record<RoomTheme, string> = {
   classic: t('The cozy house'),
-  space: t('A lounge, galley, gym, study and garden dome in orbit'),
-  cloud: t('A palace lounge, kitchen, gym, study and terrace above the clouds'),
-  elf: t('A treehouse lounge, kitchen, gym and library in an elven village'),
-  reef: t('An undersea dome, with the open reef outside'),
-  mountain: t('A snowy log cabin with a fireside lounge and the slopes outside'),
-  candy: t('A gingerbread house full of sweets, with candyland outside'),
+  space: t('A lounge, galley and gym in orbit'),
+  cloud: t('A palace lounge, kitchen and gym above the clouds'),
+  elf: t('A treehouse lounge, kitchen and gym in an elven village'),
+  reef: t('An undersea dome on the open reef'),
+  mountain: t('A snowy log cabin with a fireside lounge'),
+  candy: t('A gingerbread house full of sweets'),
   desert: t('Sun-warmed rooms around a palm oasis'),
   cyber: t('A neon-lit flat above a rainy cyberpunk city'),
 };
 
-const ROOM_ORDER = ['living', 'kitchen', 'gym', 'study', 'outside'] as const;
+const ROOM_ORDER = ['living', 'kitchen', 'gym'] as const;
 
-/** Each theme's day art for its five rooms, for the shop's previews. */
+/** Each theme's day art for its three rooms, for the shop's previews. */
 export const ROOM_THEME_PREVIEWS = Object.fromEntries(
   ROOM_THEMES.map((theme) => [
     theme,
@@ -43,14 +43,12 @@ export const ROOM_THEME_PREVIEWS = Object.fromEntries(
           require('../../assets/environments/main-day.png'),
           require('../../assets/environments/kitchen-day.png'),
           require('../../assets/environments/gym-day.png'),
-          require('../../assets/environments/study-day.png'),
-          require('../../assets/environments/outside-day.png'),
         ]
       : ROOM_ORDER.map((room) => THEME_ART[theme][room].day.art),
   ]),
 ) as Record<RoomTheme, number[]>;
 
-/** The same five rooms at night, for the shop's day/night switch. */
+/** The same three rooms at night, for the shop's day/night switch. */
 export const ROOM_THEME_NIGHT_PREVIEWS = Object.fromEntries(
   ROOM_THEMES.map((theme) => [
     theme,
@@ -59,8 +57,6 @@ export const ROOM_THEME_NIGHT_PREVIEWS = Object.fromEntries(
           require('../../assets/environments/main-night.png'),
           require('../../assets/environments/kitchen-night.png'),
           require('../../assets/environments/gym-night.png'),
-          require('../../assets/environments/study-night.png'),
-          require('../../assets/environments/outside-night.png'),
         ]
       : ROOM_ORDER.map((room) => THEME_ART[theme][room].night.art),
   ]),

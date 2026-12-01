@@ -56,7 +56,7 @@ export const MEAL_SYSTEM_PROMPT =
   'petReaction: if the user message describes a pet, write ONE sentence of at most 90 characters, in the first person AS THAT PET, ' +
   'reacting to how nourishing this plate is — delighted by a balanced plate ("Yum, that was nourishing!"), gently let down by junk ("Ugh, greasy…"). ' +
   'Match the pet\'s personality and mood: energetic is excitable, chill is laid back, competitive wants more, supportive is warm. ' +
-  'If the pet is listed as dying or exhausted it sounds weak and brief; if foggy it sounds muddled. ' +
+  'If the pet is listed as dying or exhausted it sounds weak and brief. ' +
   'Never mention calories, weight, diets or health outcomes, and never shame the person. ' +
   'If no pet is described, or no food was detected, set petReaction to "".';
 

@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as generated from '../data/blockedTerms';
-import { WORD_PUZZLE_WORDS } from '../data/wordPuzzleWords';
 import { hasBlockedTerm } from './contentFilter';
 import { termHash } from './termHash';
 
@@ -59,7 +58,8 @@ describe('hasBlockedTerm', () => {
       const spaced = ` ${words.join(' ')} `;
       return phrases.some((phrase) => spaced.includes(` ${phrase} `));
     };
-    const dictionary = Object.values(WORD_PUZZLE_WORDS).flatMap(({ words, length }) => words.match(new RegExp(`.{${length}}`, 'g')) ?? []).filter((_, index) => index % 5 === 0);
+    // Everyday words a person types into a meal, a workout or a pet's name.
+    const dictionary = ['apple', 'bread', 'chicken', 'salad', 'banana', 'yogurt', 'oatmeal', 'squat', 'bench', 'press', 'deadlift', 'running', 'walking', 'cycling', 'morning', 'evening', 'buddy', 'biscuit', 'pepper', 'shadow', 'cookie', 'pumpkin', 'scrambled', 'eggs', 'peanut', 'butter', 'grapes', 'cottage', 'cheese', 'mushroom', 'sausage', 'assessment', 'classic', 'therapist', 'scunthorpe', 'cocktail', 'grasshopper', 'shiitake', 'hancock', 'analysis'];
     const inputs = [
       ...BLOCKED_TERMS,
       ...BLOCKED_TERMS.map((term) => `x${term.replace(/ /g, '_')}9`),

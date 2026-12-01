@@ -89,7 +89,7 @@ describe('neglect', () => {
           life: {
             bond: bond.stage,
             energy: pet.energy / 100,
-            needs: { nutrition: pet.nutrition, energy: pet.energy, happiness: pet.happiness, mind: pet.mind },
+            needs: { nutrition: pet.nutrition, energy: pet.energy, happiness: pet.happiness },
           },
         },
         [],

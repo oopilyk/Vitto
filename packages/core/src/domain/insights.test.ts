@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type {
-  BrainTrainingMetadata,
   HealthEvent,
   HealthEventType,
   MealMetadata,
@@ -9,16 +8,13 @@ import type {
   WorkoutMetadata,
 } from './health';
 import {
-  ACTIVE_STEPS,
   INSIGHT_LOOKBACK_DAYS,
   MIN_DAYS_PER_GROUP,
   MIN_PAIRED_DAYS,
   MIN_RELATIVE_EFFECT,
-  SHORT_SLEEP_MINUTES,
   aggregateDailyHealth,
   calculateInsights,
   compareProteinToVolume,
-  compareSleepToMind,
 } from './insights';
 import { toDateKey } from './streaks';
 
@@ -45,21 +41,6 @@ const makeEvent = <T>(type: HealthEventType, occurredAt: string, metadata: T): H
 
 const sleep = (dateKey: string, asleepMinutes: number): HealthEvent<SleepMetadata> =>
   makeEvent('SLEEP', `${dateKey}T07:00:00`, { asleepMinutes, night: dateKey });
-
-const mind = (
-  dateKey: string,
-  correct: number,
-  total: number,
-  over: Partial<BrainTrainingMetadata> = {},
-): HealthEvent<BrainTrainingMetadata> =>
-  makeEvent('BRAIN_TRAINING', `${dateKey}T12:00:00`, {
-    game: 'math',
-    correct,
-    total,
-    durationSeconds: 60,
-    score: 50,
-    ...over,
-  });
 
 const stepsOn = (dateKey: string, steps: number): HealthEvent<StepMetadata> =>
   makeEvent('STEP_ACTIVITY', `${dateKey}T20:00:00`, { steps });
@@ -97,25 +78,22 @@ const meal = (dateKey: string, proteinGrams: number, flags: Partial<MealMetadata
     ...flags,
   });
 
-const SHORT_NIGHT = SHORT_SLEEP_MINUTES - 60;
-const FULL_NIGHT = SHORT_SLEEP_MINUTES + 120;
-
 /**
- * `shortDays` short nights and `fullDays` full nights, each followed by a 20-question
- * session at the given accuracy. Days are laid out consecutively from the 1st.
+ * `lightDays` lighter-protein days (80g) then `heavyDays` higher-protein days (160g),
+ * laid out consecutively from the 1st, each followed the next day by a workout of the
+ * given volume. With no more light days than heavy ones, the median split puts every
+ * light day in the under group.
  */
-const sleepMindScenario = (
-  shortDays: number,
-  shortAccuracy: number,
-  fullDays: number,
-  fullAccuracy: number,
+const proteinVolumeScenario = (
+  lightDays: number,
+  lightVolume: number,
+  heavyDays: number,
+  heavyVolume: number,
 ): HealthEvent[] => {
   const events: HealthEvent[] = [];
-  for (let index = 0; index < shortDays + fullDays; index += 1) {
-    const key = day(index + 1);
-    const isShort = index < shortDays;
-    events.push(sleep(key, isShort ? SHORT_NIGHT : FULL_NIGHT));
-    events.push(mind(key, Math.round((isShort ? shortAccuracy : fullAccuracy) * 20), 20));
+  for (let index = 0; index < lightDays + heavyDays; index += 1) {
+    const isLight = index < lightDays;
+    events.push(meal(day(index + 1), isLight ? 80 : 160), workout(day(index + 2), isLight ? lightVolume : heavyVolume));
   }
   return events;
 };
@@ -146,39 +124,16 @@ describe('aggregateDailyHealth', () => {
     expect(rows.find((row) => row.dateKey === day(3))).toBeUndefined();
   });
 
-  it('weights a day with several brain sessions by question count, not by session', () => {
-    const [row] = aggregateDailyHealth([mind(day(4), 1, 1), mind(day(4), 5, 20)]);
-
-    // A naive mean of 100% and 25% would be 62.5%; 6 of 21 is 28.6%.
-    expect(row.mindQuestions).toBe(21);
-    expect(row.mindAccuracy).toBeCloseTo(6 / 21, 6);
-  });
-
-  it('attributes sleep to the morning it ended and a word puzzle to its puzzle date', () => {
+  it('attributes sleep to the morning it ended and everything else to when it happened', () => {
     const rows = aggregateDailyHealth([
       makeEvent<SleepMetadata>('SLEEP', `${day(10)}T23:30:00`, { asleepMinutes: 420, night: day(11) }),
-      // Finished after midnight, but the board was set for the 11th.
-      makeEvent<BrainTrainingMetadata>('BRAIN_TRAINING', `${day(12)}T00:30:00`, {
-        game: 'wordPuzzle',
-        correct: 3,
-        total: 5,
-        durationSeconds: 300,
-        score: 60,
-        puzzleDate: day(11),
-      }),
-      // A timed game has no puzzle date and stays with its completion time.
-      makeEvent<BrainTrainingMetadata>('BRAIN_TRAINING', `${day(12)}T00:45:00`, {
-        game: 'math',
-        correct: 10,
-        total: 10,
-        durationSeconds: 60,
-        score: 90,
-      }),
+      // A workout has no stamped day and stays with the day it happened.
+      workout(day(12), 900),
     ]);
 
     expect(rows.map((row) => row.dateKey)).toEqual([day(11), day(12)]);
-    expect(rows[0]).toMatchObject({ asleepMinutes: 420, mindAccuracy: 0.6, mindQuestions: 5 });
-    expect(rows[1]).toMatchObject({ mindAccuracy: 1, mindQuestions: 10 });
+    expect(rows[0]).toMatchObject({ asleepMinutes: 420 });
+    expect(rows[1]).toMatchObject({ workoutVolume: 900 });
     expect(rows[1]).not.toHaveProperty('asleepMinutes');
   });
 
@@ -208,20 +163,20 @@ describe('calculateInsights', () => {
   });
 
   it('returns nothing when either group is below the per-group minimum', () => {
-    // 4 short nights is one short of a group, however many full nights there are.
-    const events = sleepMindScenario(4, 0.5, 20, 0.9);
+    // 4 lighter-protein days is one short of a group, however many higher ones there are.
+    const events = proteinVolumeScenario(4, 500, 20, 900);
     expect(calculateInsights(events, today)).toEqual([]);
   });
 
   it('returns nothing when the paired days fall short of the overall minimum', () => {
-    // Both groups clear 5, but 6 + 5 = 11 paired days is one short overall.
-    const events = sleepMindScenario(6, 0.5, 5, 0.9);
+    // Both groups clear 5, but 5 + 6 = 11 paired days is one short overall.
+    const events = proteinVolumeScenario(5, 500, 6, 900);
     expect(calculateInsights(events, today)).toEqual([]);
   });
 
   it('speaks up at exactly the minimums', () => {
     // 5 + 7 = 12 paired days, smallest group 5, 30% gap.
-    const insights = calculateInsights(sleepMindScenario(5, 0.7, 7, 1), today);
+    const insights = calculateInsights(proteinVolumeScenario(5, 700, 7, 1000), today);
     expect(insights).toHaveLength(1);
     expect(insights[0].sampleDays).toBe(12);
     expect(insights[0].under.days).toBe(5);
@@ -229,71 +184,45 @@ describe('calculateInsights', () => {
   });
 
   it('returns nothing when the effect is real but tiny', () => {
-    // 0.80 vs 0.85 is a 6% relative gap, under the 10% floor.
-    const events = sleepMindScenario(6, 0.8, 6, 0.85);
+    // 800 vs 850 is a 6% relative gap, under the 10% floor.
+    const events = proteinVolumeScenario(6, 800, 6, 850);
     expect(calculateInsights(events, today)).toEqual([]);
   });
 
   it('gates on the exact relative gap, not the rounded one', () => {
-    // Short nights 2000/2000, full nights 1819/2000: a 9.95% gap, which rounds to 10%
-    // at three decimals but is still under the floor.
-    const events: HealthEvent[] = [];
-    for (let index = 1; index <= 12; index += 1) {
-      const isShort = index <= 6;
-      events.push(sleep(day(index), isShort ? SHORT_NIGHT : FULL_NIGHT));
-      events.push(mind(day(index), isShort ? 2000 : 1819, 2000));
-    }
-    expect(calculateInsights(events, today)).toEqual([]);
+    // Lighter days 2000, higher days 1819: a 9.95% gap, which rounds to 10% at three
+    // decimals but is still under the floor.
+    expect(calculateInsights(proteinVolumeScenario(6, 2000, 6, 1819), today)).toEqual([]);
 
-    // One more question wrong on the full nights and the gap clears the floor.
-    const over = events.map((event) =>
-      event.type === 'BRAIN_TRAINING' && (event.metadata as BrainTrainingMetadata).correct === 1819
-        ? { ...event, metadata: { ...(event.metadata as BrainTrainingMetadata), correct: 1818 } }
-        : event,
-    );
-    const [insight] = calculateInsights(over, today);
+    // One more kilo off the higher days and the gap clears the floor.
+    const [insight] = calculateInsights(proteinVolumeScenario(6, 2000, 6, 1818), today);
     expect(insight.direction).toBe('higher');
     expect(insight.effectSize).toBeCloseTo(0.1, 3);
   });
 
-  it('finds a planted sleep signal and reports direction, effect size and sample size', () => {
-    const events = sleepMindScenario(6, 0.6, 8, 0.8);
+  it('finds a planted protein signal and reports direction, effect size and sample size', () => {
+    const events = proteinVolumeScenario(6, 600, 8, 800);
     const insights = calculateInsights(events, today);
 
     expect(insights).toHaveLength(1);
     const [insight] = insights;
-    expect(insight.kind).toBe('sleep-mind');
+    expect(insight.kind).toBe('protein-volume');
     expect(insight.direction).toBe('lower');
     expect(insight.effectSize).toBeCloseTo(-0.25, 3);
     expect(insight.sampleDays).toBe(14);
-    expect(insight.under).toEqual({ days: 6, mean: 0.6 });
-    expect(insight.over).toEqual({ days: 8, mean: 0.8 });
-    expect(insight.detail).toContain('less than 6 hours of sleep');
+    expect(insight.under).toEqual({ days: 6, mean: 600 });
+    expect(insight.over).toEqual({ days: 8, mean: 800 });
+    expect(insight.detail).toContain('under about 160g of protein');
     expect(insight.detail).toContain('25% lower');
     expect(insight.detail).toContain('14 days');
     expect(`${insight.headline} ${insight.detail}`).not.toMatch(/significant|p\s*[<=]|causes?|hurts?/i);
   });
 
-  it('reports the higher direction when the short-sleep group scores better', () => {
-    const [insight] = calculateInsights(sleepMindScenario(6, 0.9, 6, 0.6), today);
+  it('reports the higher direction when the lighter-protein group lifts more', () => {
+    const [insight] = calculateInsights(proteinVolumeScenario(6, 900, 6, 600), today);
     expect(insight.direction).toBe('higher');
     expect(insight.effectSize).toBeCloseTo(0.5, 3);
     expect(insight.detail).toContain('50% higher');
-  });
-
-  it('finds a same-day steps signal', () => {
-    const events: HealthEvent[] = [];
-    for (let index = 1; index <= 12; index += 1) {
-      const active = index > 6;
-      events.push(stepsOn(day(index), active ? ACTIVE_STEPS : ACTIVE_STEPS - 1));
-      events.push(mind(day(index), active ? 18 : 12, 20));
-    }
-
-    const [insight] = calculateInsights(events, today);
-    expect(insight.kind).toBe('steps-mind');
-    expect(insight.direction).toBe('lower');
-    expect(insight.detail).toContain('8,000 steps');
-    expect(insight.sampleDays).toBe(12);
   });
 
   it('leaves out days with no next-day workout instead of counting them as zero volume', () => {
@@ -339,7 +268,7 @@ describe('calculateInsights', () => {
 
   it('is deterministic across repeated calls and reorderings of the input', () => {
     const events = [
-      ...sleepMindScenario(6, 0.6, 8, 0.8),
+      ...proteinVolumeScenario(6, 600, 8, 800),
       ...Array.from({ length: 14 }, (_, index) => stepsOn(day(index + 1), index < 6 ? 2000 : 12000)),
     ];
 
@@ -347,8 +276,8 @@ describe('calculateInsights', () => {
     const second = calculateInsights(events, today);
     const reordered = calculateInsights(shuffle(events), today);
 
-    expect(first).toHaveLength(2);
-    expect(first.map((insight) => insight.kind)).toEqual(['sleep-mind', 'steps-mind']);
+    expect(first).toHaveLength(1);
+    expect(first.map((insight) => insight.kind)).toEqual(['protein-volume']);
     expect(second).toEqual(first);
     expect(reordered).toEqual(first);
     expect(calculateInsights([...events].reverse(), today)).toEqual(first);
@@ -357,7 +286,7 @@ describe('calculateInsights', () => {
   it('ignores data outside the lookback window and today itself', () => {
     const old = new Date(2026, 8, 5);
     old.setDate(old.getDate() - INSIGHT_LOOKBACK_DAYS - 20);
-    const staleEvents = sleepMindScenario(6, 0.6, 8, 0.8).map((event) => {
+    const staleEvents = proteinVolumeScenario(6, 600, 8, 800).map((event) => {
       const shifted = new Date(event.occurredAt);
       shifted.setDate(shifted.getDate() - INSIGHT_LOOKBACK_DAYS - 40);
       const key = toDateKey(shifted);
@@ -370,9 +299,10 @@ describe('calculateInsights', () => {
     // The same signal inside the window, plus a contradicting day stamped today, which
     // must not be read while today is still being written.
     const todayKey = toDateKey(today);
-    const live = [...sleepMindScenario(6, 0.6, 8, 0.8), sleep(todayKey, SHORT_NIGHT), mind(todayKey, 20, 20)];
+    const yesterdayKey = toDateKey(new Date(2026, 8, 4));
+    const live = [...proteinVolumeScenario(6, 600, 8, 800), meal(yesterdayKey, 80), workout(todayKey, 5000)];
     const [insight] = calculateInsights(live, today);
     expect(insight.sampleDays).toBe(14);
-    expect(compareSleepToMind(aggregateDailyHealth(live))?.sampleDays).toBe(15);
+    expect(compareProteinToVolume(aggregateDailyHealth(live))?.sampleDays).toBe(15);
   });
 });

@@ -111,9 +111,9 @@ describe('withSurveyDefaults', () => {
   });
 
   it('keeps answers that are already there', () => {
-    const answered = withSurveyDefaults({ goalPace: 'focused', focusAreas: ['mind'] });
+    const answered = withSurveyDefaults({ goalPace: 'focused', focusAreas: ['training'] });
     expect(answered.goalPace).toBe('focused');
-    expect(answered.focusAreas).toEqual(['mind']);
+    expect(answered.focusAreas).toEqual(['training']);
   });
 
   it('never invents a screen-time budget, but keeps one the user set', () => {

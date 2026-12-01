@@ -403,15 +403,15 @@ describe('what affects your pet', () => {
     let tree!: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(
-        <CareAreasScreen petName="Miso" areas={['nutrition', 'training', 'movement', 'mind']} onChange={(next) => changes.push(next)} onClose={() => {}} />,
+        <CareAreasScreen petName="Miso" areas={['nutrition', 'training', 'movement']} onChange={(next) => changes.push(next)} onClose={() => {}} />,
       );
     });
     const texts = () => tree.root.findAllByType(Text).map((t: any) => [t.props.children].flat().join(''));
     expect(texts()).toContain('What affects Miso');
     act(() => toggles(tree)[0]!.props.onValueChange(false));
-    expect(changes).toEqual([['training', 'movement', 'mind']]);
+    expect(changes).toEqual([['training', 'movement']]);
 
-    act(() => tree.update(<CareAreasScreen petName="Miso" areas={['training', 'movement', 'mind']} onChange={() => {}} onClose={() => {}} />));
+    act(() => tree.update(<CareAreasScreen petName="Miso" areas={['training', 'movement']} onChange={() => {}} onClose={() => {}} />));
     expect(texts()).toContain('Miso never gets hungry or sleepy. Logging meals is optional.');
     tree.unmount();
   });
@@ -419,7 +419,7 @@ describe('what affects your pet', () => {
   it('shows a partner the owner\'s choice, read-only', () => {
     let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<CareAreasScreen petName="Miso" areas={['training', 'mind']} canEdit={false} onChange={() => {}} onClose={() => {}} />);
+      tree = renderer.create(<CareAreasScreen petName="Miso" areas={['training']} canEdit={false} onChange={() => {}} onClose={() => {}} />);
     });
     expect(toggles(tree)).toHaveLength(0);
     const texts = tree.root.findAllByType(Text).map((t: any) => [t.props.children].flat().join(''));
@@ -432,10 +432,10 @@ describe('what affects your pet', () => {
     const changes: string[][] = [];
     let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<CareAreasScreen petName="Miso" areas={['mind']} onChange={(next) => changes.push(next)} onClose={() => {}} />);
+      tree = renderer.create(<CareAreasScreen petName="Miso" areas={['movement']} onChange={(next) => changes.push(next)} onClose={() => {}} />);
     });
-    const mind = toggles(tree)[3]!;
-    act(() => mind.props.onValueChange(false));
+    const movement = toggles(tree)[2]!;
+    act(() => movement.props.onValueChange(false));
     expect(changes).toEqual([]);
     tree.unmount();
   });
@@ -646,14 +646,12 @@ describe('activity history page', () => {
     expect(describeEvent({ id: 'c', type: 'WORKOUT', occurredAt: '', metadata: { workoutType: 'running' } } as any)).toBe('Running');
   });
 
-  it('names water, sleep and each mind game rather than a generic moment', () => {
+  it('names water and sleep rather than a generic moment', () => {
     expect(describeEvent({ id: 'w', type: 'HYDRATION', occurredAt: '', metadata: { ml: 250 } } as any, 'metric')).toBe('Water · 250 mL');
     // Imperial unless told otherwise, like the rest of the app.
     expect(describeEvent({ id: 'w', type: 'HYDRATION', occurredAt: '', metadata: { ml: 237 } } as any)).toBe('Water · 8 fl oz');
     expect(describeEvent({ id: 'w', type: 'HYDRATION', occurredAt: '', metadata: { ml: 237 } } as any, 'imperial')).toBe('Water · 8 fl oz');
     expect(describeEvent({ id: 'z', type: 'SLEEP', occurredAt: '', metadata: { asleepMinutes: 450 } } as any)).toBe('Sleep · 7h 30m');
-    expect(describeEvent({ id: 'p', type: 'BRAIN_TRAINING', occurredAt: '', metadata: { game: 'wordPuzzle', score: 4 } } as any)).toBe('Daily word puzzle');
-    expect(describeEvent({ id: 'j', type: 'BRAIN_TRAINING', occurredAt: '', metadata: { game: 'petJeopardy', score: 3, points: 1200 } } as any)).toBe('Pet Jeopardy · 1200 points');
   });
 
   it("shows a day's water as one row with Today's total, and none once every cup is taken back", () => {

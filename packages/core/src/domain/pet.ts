@@ -127,7 +127,6 @@ export interface PetState {
   legStrength: number;
   endurance: number;
   recovery: number;
-  mind: number;
   mood: PetMood;
   /** Chosen at adoption (onboarding-v2). Optional: pets created before it have none. */
   personality?: PetPersonality;
@@ -164,8 +163,8 @@ export interface PetState {
   recentMeals?: { at: string; points: number }[];
   /**
    * The specialism the pet evolved into, locked once earned. Evolving is for
-   * keeps: when the stats behind it drift back to even (a scholar skipping Mind
-   * Gym), `getPetBuild` falls back to this rather than devolving the pet. A
+   * keeps: when the stats behind it drift back to even (a runner who stops
+   * running), `getPetBuild` falls back to this rather than devolving the pet. A
    * different specialism clearly taking over still changes it -- that is
    * re-specialising, not devolving. Set by `lockEvolution`, never by hand.
    */
@@ -195,8 +194,6 @@ export interface PetState {
   ownedRoomThemes?: RoomTheme[];
   /** Coins earned by caring for the pet, spent on changes (see coins.ts). Absent reads as 0. */
   coins?: number;
-  /** Mind sessions ever played. Only counts up; the scholar evolution is read from it (`buildMindScore`). */
-  mindSessions?: number;
   adoptedAt: string;
   lastEventAt?: string;
   /**
@@ -219,9 +216,6 @@ export interface PetDelta {
   legStrength?: number;
   endurance?: number;
   recovery?: number;
-  mind?: number;
-  /** Mind sessions played; only ever added to. */
-  mindSessions?: number;
   xp?: number;
 }
 
@@ -304,7 +298,7 @@ export const totalPetXp = (pet: Pick<PetState, 'level' | 'xp'>): number => {
  * evolved artwork for all four breeds — a build with no sheet behind it would
  * promise a change that never visibly arrives, so add the art before the build.
  */
-export type PetBuild = 'balanced' | 'runner' | 'lifter' | 'scholar';
+export type PetBuild = 'balanced' | 'runner' | 'lifter';
 export type EvolvedBuild = Exclude<PetBuild, 'balanced'>;
 
 /**
@@ -317,34 +311,17 @@ export type EvolvedBuild = Exclude<PetBuild, 'balanced'>;
 const BUILD_MIN_STAT = 60;
 const BUILD_LEAD_OVER_OTHERS = 15;
 
-/**
- * The mind side of the build is counted in SESSIONS, not read off `mind`.
- * `mind` decays every day without a session (it drives mood and "foggy"), so a
- * scholar measured by it could slip out of its specialism -- and a runner or
- * lifter could tip in or out of the lead as it rose and fell. Sessions only ever
- * count up, like strength and endurance only ever build. Each is worth this many
- * points on the 0-100 scale the other two use, so a scholar needs about
- * BUILD_MIN_STAT / MIND_SCORE_PER_SESSION (20) sessions.
- */
-export const MIND_SCORE_PER_SESSION = 3;
-
-/** The mind score evolution compares: sessions, on the same 0-100 scale as strength and endurance. */
-export const buildMindScore = (pet: Partial<Pick<PetState, 'mindSessions'>>): number =>
-  Math.min(100, Math.max(0, pet.mindSessions ?? 0) * MIND_SCORE_PER_SESSION);
-
 const dominates = (stat: number, ...others: number[]): boolean =>
   stat >= BUILD_MIN_STAT && others.every((other) => stat - other >= BUILD_LEAD_OVER_OTHERS);
 
-/** The stats evolution reads: endurance, strength, and the mind score from sessions. */
-type BuildStats = Pick<PetState, 'endurance' | 'strength'> & Partial<Pick<PetState, 'mindSessions'>>;
+/** The stats evolution reads. */
+type BuildStats = Pick<PetState, 'endurance' | 'strength'>;
 
 /** What the stats alone say right now, ignoring any locked evolution. */
 const liveBuild = (pet: BuildStats): PetBuild => {
   const { endurance, strength } = pet;
-  const mind = buildMindScore(pet);
-  if (dominates(endurance, strength, mind)) return 'runner';
-  if (dominates(strength, endurance, mind)) return 'lifter';
-  if (dominates(mind, endurance, strength)) return 'scholar';
+  if (dominates(endurance, strength)) return 'runner';
+  if (dominates(strength, endurance)) return 'lifter';
   return 'balanced';
 };
 
@@ -363,7 +340,15 @@ export const getPetBuild = (
   return live === 'balanced' ? (pet.evolvedBuild ?? 'balanced') : live;
 };
 
-export const EVOLVED_BUILDS: readonly EvolvedBuild[] = ['runner', 'lifter', 'scholar'];
+export const EVOLVED_BUILDS: readonly EvolvedBuild[] = ['runner', 'lifter'];
+
+/**
+ * A stored build the app still has, or nothing. The database and older app
+ * builds can still hold `scholar`, the retired mind-game evolution: it reads
+ * as never earned.
+ */
+export const evolvedBuildOf = (value: unknown): EvolvedBuild | undefined =>
+  (EVOLVED_BUILDS as readonly unknown[]).includes(value) ? (value as EvolvedBuild) : undefined;
 
 /** A look the pet can wear: its base form, or one of its evolutions. */
 export type PetForm = 'base' | EvolvedBuild;
@@ -399,16 +384,14 @@ export const chooseForm = <T extends PetState>(pet: T, form: PetForm): T => {
     : { ...pet, showBase: undefined, chosenBuild: form };
 };
 
-/** What each evolution is grown from. The scholar's is counted in sessions. */
-export const BUILD_STAT: Record<EvolvedBuild, 'endurance' | 'strength' | 'mindSessions'> = {
+/** What each evolution is grown from. */
+export const BUILD_STAT: Record<EvolvedBuild, 'endurance' | 'strength'> = {
   runner: 'endurance',
   lifter: 'strength',
-  scholar: 'mindSessions',
 };
 
 /** A build's stat on the shared 0-100 scale. */
-const buildScore = (pet: BuildStats, build: EvolvedBuild): number =>
-  build === 'scholar' ? buildMindScore(pet) : pet[BUILD_STAT[build] as 'endurance' | 'strength'];
+const buildScore = (pet: BuildStats, build: EvolvedBuild): number => pet[BUILD_STAT[build]];
 
 export interface EvolutionProgress {
   build: EvolvedBuild;
@@ -417,8 +400,7 @@ export interface EvolutionProgress {
   /** 0..1 across the three requirements below; 1 once earned. */
   progress: number;
   level: { have: number; need: number };
-  /** In the stat's own units: points for endurance and strength, sessions for mind. */
-  stat: { key: 'endurance' | 'strength' | 'mindSessions'; have: number; need: number };
+  stat: { key: 'endurance' | 'strength'; have: number; need: number };
   /** How far the stat is ahead of the higher of the other two. */
   lead: { have: number; need: number };
 }
@@ -448,10 +430,7 @@ export const evolutionProgress = (
     earned,
     progress: earned ? 1 : parts.reduce((total, part) => total + part, 0) / parts.length,
     level: { have: pet.level, need: EVOLUTION_LEVEL },
-    stat:
-      build === 'scholar'
-        ? { key, have: Math.max(0, pet.mindSessions ?? 0), need: Math.ceil(BUILD_MIN_STAT / MIND_SCORE_PER_SESSION) }
-        : { key, have: Math.round(have), need: BUILD_MIN_STAT },
+    stat: { key, have: Math.round(have), need: BUILD_MIN_STAT },
     lead: { have: Math.round(have - rival), need: BUILD_LEAD_OVER_OTHERS },
   };
 };
@@ -481,7 +460,6 @@ export const PET_BUILD_LABEL: Record<PetBuild, string> = {
   balanced: msg('Balanced'),
   runner: msg('Runner'),
   lifter: msg('Lifter'),
-  scholar: msg('Scholar'),
 };
 
 /**
@@ -507,44 +485,39 @@ export const ownsBreed = (pet: Partial<Pick<PetState, 'breed' | 'ownedBreeds'>>,
  * DEV TOOL -- which form to preview. Evolutions are earned over weeks of real
  * training, so without this the only way to see one is to wait for it.
  */
-export type ForcedPetForm = 'base' | 'runner' | 'lifter' | 'scholar';
+export type ForcedPetForm = 'base' | 'runner' | 'lifter';
 
 /** `base` stays under the line on purpose; a specialism has to clear it. */
 const FORCED_FORM_LEVEL: Record<ForcedPetForm, number> = {
   base: 1,
   runner: EVOLUTION_LEVEL,
   lifter: EVOLUTION_LEVEL,
-  scholar: EVOLUTION_LEVEL,
 };
 
 /**
  * What the stats a forced form is not pushing up get held at.
  *
- * Must stay clear of every ailment threshold in `petCondition.ts` — it used to be
- * 10, which is exactly the `foggy` line, so forcing Runner or Lifter dropped
- * `mind` onto it and the preview came back dizzy no matter what the forced status
- * said. Still far enough below the dominant stat (65) to clear
+ * Kept clear of every ailment threshold in `petCondition.ts`. Still far enough below the dominant stat (65) to clear
  * `BUILD_LEAD_OVER_OTHERS` several times over, so the build still reads correctly.
  * `petStats.test.ts` asserts a forced form produces no ailments at all.
  */
 const FORCED_FORM_FLOOR = 20;
 
-/** Which of the three stats `getPetBuild` reads a forced specialism pushes up. */
-const FORCED_FORM_STAT: Partial<Record<ForcedPetForm, 'endurance' | 'strength' | 'mind'>> = {
+/** Which of the two stats `getPetBuild` reads a forced specialism pushes up. */
+const FORCED_FORM_STAT: Partial<Record<ForcedPetForm, 'endurance' | 'strength'>> = {
   runner: 'endurance',
   lifter: 'strength',
-  scholar: 'mind',
 };
 
 /**
- * DEV TOOL -- rewrites level and the three stats `getPetBuild` reads, so the real
+ * DEV TOOL -- rewrites level and the two stats `getPetBuild` reads, so the real
  * `sheetForPet` path resolves to the requested form and nothing is special-cased.
  *
  * Moves the STATS, not the sheet, for the same reason `applyForcedAilment` does:
  * the sprite, the build copy and the stat bars then all agree with each other.
- * A specialism gets its stat well past the floor with the other two held low;
- * `base` pins all three level with each other so a pet that really is a runner,
- * lifter or scholar still previews as unevolved when asked to.
+ * A specialism gets its stat well past the floor with the other held low;
+ * `base` pins both level with each other so a pet that really is a runner or
+ * lifter still previews as unevolved when asked to.
  *
  * Display only. Apply it to the projection being rendered, never to a pet on its
  * way to being saved.
@@ -552,7 +525,7 @@ const FORCED_FORM_STAT: Partial<Record<ForcedPetForm, 'endurance' | 'strength' |
 export const applyForcedForm = (pet: PetState, form: ForcedPetForm | null): PetState => {
   if (!form) return pet;
   const dominant = FORCED_FORM_STAT[form];
-  const statFor = (stat: 'endurance' | 'strength' | 'mind'): number => {
+  const statFor = (stat: 'endurance' | 'strength'): number => {
     if (!dominant) return FORCED_FORM_FLOOR;
     return stat === dominant ? BUILD_MIN_STAT + 20 : FORCED_FORM_FLOOR;
   };
@@ -561,9 +534,6 @@ export const applyForcedForm = (pet: PetState, form: ForcedPetForm | null): PetS
     level: FORCED_FORM_LEVEL[form],
     endurance: statFor('endurance'),
     strength: statFor('strength'),
-    mind: statFor('mind'),
-    // The scholar is read from sessions, so the preview pins those too.
-    mindSessions: Math.ceil(statFor('mind') / MIND_SCORE_PER_SESSION),
     // Pinned too, or a real pet's locked evolution would still show through
     // (and a forced `foggy` after a forced form could not keep the form).
     evolvedBuild: form === 'base' ? undefined : form,
@@ -604,7 +574,6 @@ export const createPet = (
   legStrength: 10,
   endurance: 16,
   recovery: 64,
-  mind: 20,
   mood: 'content',
   adoptedAt: new Date().toISOString(),
 });
