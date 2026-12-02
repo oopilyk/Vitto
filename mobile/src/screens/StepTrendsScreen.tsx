@@ -3,6 +3,7 @@ import { type HealthEvent, type TrendWindow, stepTrends } from '@vitto/core';
 import { SegmentedControl, SettingsPage, SettingsSection } from '../components/settingsKit';
 import { StatGrid, StatTile, TrendBars } from '../components/TrendBars';
 import { formatLocale, t, tn } from '../i18n';
+import { colors } from '../theme';
 
 interface Props {
   events: HealthEvent[];
@@ -36,8 +37,16 @@ export function StepTrendsScreen({ events, stepGoal, petName, miles = false, onC
     <SettingsPage title={t('Step trends')} backLabel={t('Today')} onBack={onClose}>
       <SegmentedControl options={WINDOWS} value={`${window}`} onChange={(value) => setWindow(Number(value) as TrendWindow)} />
 
-      <SettingsSection first title={t('Steps each day')} description={t("Against your goal of {steps}. Today is lighter: it isn't over yet.", { steps: count(stepGoal) })}>
-        <TrendBars bars={trends.days.map((day) => ({ date: day.date, value: day.steps, isToday: day.isToday }))} goal={stepGoal} format={count} unit={t('steps')} />
+      <SettingsSection first title={t('Steps each day')} description={t('Against your goal of {steps}.', { steps: count(stepGoal) })}>
+        <TrendBars
+          bars={trends.days.map((day) => ({ date: day.date, value: day.steps, isToday: day.isToday }))}
+          goal={stepGoal}
+          format={count}
+          unit={t('steps')}
+          // Outdoors green, not the app's coral.
+          color={colors.mintDeep}
+          valueLabels
+        />
       </SettingsSection>
 
       <SettingsSection

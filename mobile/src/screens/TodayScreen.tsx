@@ -88,6 +88,7 @@ interface Props {
   /** The Food, Outdoors and Gym cards' "more" rows. Each absent hides its row. */
   onOpenFoodTrends?: () => void;
   onOpenStepTrends?: () => void;
+  onOpenSleepTrends?: () => void;
   onOpenLiftProgress?: () => void;
   /** Body weight over time; the row says the trend and how long since the last weigh-in. */
   onOpenWeight?: () => void;
@@ -210,6 +211,7 @@ export function TodayScreen({
   onOpenHistory,
   onOpenFoodTrends,
   onOpenStepTrends,
+  onOpenSleepTrends,
   onOpenLiftProgress,
   onOpenWeight,
   onOpenWeek,
@@ -617,6 +619,7 @@ export function TodayScreen({
             c={c}
             night={night}
             kicker={t('SLEEP')}
+            more={onOpenSleepTrends && (sleep.lastNight || sleep.nightsLogged > 0) ? { label: t('Trends & averages'), onPress: onOpenSleepTrends } : undefined}
             done={sleep.lastNight?.band === 'full'}
             xp={sleep.lastNight?.xp || undefined}
             headline={

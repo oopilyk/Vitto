@@ -176,3 +176,41 @@ describe('pet switch tip', () => {
     expect(steps[0].body).toContain('switch between Blue and Nugget');
   });
 });
+
+describe('screen tips', () => {
+  it('give the Kitchen, the Gym and the first workout one step each, pointing inside', () => {
+    const { roomTip, workoutTip } = require('../tour/FirstRunTour');
+    const kitchen = roomTip('kitchen');
+    expect(kitchen.map((step: TourStep) => step.target)).toEqual(['foodTabs']);
+    // Points at the quickest way in, which free accounts have too.
+    expect(kitchen[0].body).toContain('Describe');
+    expect(kitchen[0].body).not.toContain('Plus');
+    const gym = roomTip('gym');
+    expect(gym.map((step: TourStep) => step.target)).toEqual(['gymStart']);
+    expect(gym[0].body).toContain('Runs, walks and rides');
+    const sets = workoutTip();
+    expect(sets.map((step: TourStep) => step.target)).toEqual(['workoutTick']);
+    expect(sets[0].body).toContain('rest timer');
+  });
+
+  it('opens straight on the tip, with no welcome card, and is gone once dismissed', () => {
+    const { roomTip } = require('../tour/FirstRunTour');
+    const done = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <TourProvider>
+          <Target id="foodTabs" />
+          <FirstRunTour steps={roomTip('kitchen')} onDone={done} speaker="Miso" intro={false} />
+        </TourProvider>,
+      );
+    });
+    act(() => jest.advanceTimersByTime(5000));
+    expect(texts(tree)).not.toContain('WELCOME HOME!');
+    expect(texts(tree)).toContain('LOGGING FOOD');
+    // One step, so its button is the last one's.
+    press(tree, "Let's go");
+    expect(done).toHaveBeenCalledTimes(1);
+    tree.unmount();
+  });
+});

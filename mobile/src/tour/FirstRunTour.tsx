@@ -16,7 +16,18 @@ import { fonts, themedStyles, world } from '../theme';
  * than guessing coordinates that would drift between phones.
  */
 
-export type TourTargetId = 'kitchen' | 'gym' | 'today' | 'chat' | 'level' | 'account' | 'personality' | 'petSwitch';
+export type TourTargetId =
+  | 'kitchen'
+  | 'gym'
+  | 'today'
+  | 'chat'
+  | 'level'
+  | 'account'
+  | 'personality'
+  | 'petSwitch'
+  | 'foodTabs'
+  | 'gymStart'
+  | 'workoutTick';
 
 /** A page off the main screen that a step is shown on; the host opens it (see FirstRunTour's onPage). */
 export type TourPage = 'personality';
@@ -116,6 +127,40 @@ export const tourSteps = (petName: string, plus: boolean): TourStep[] => [
     : []),
 ];
 
+/** A room with a tip of its own, shown the first time it is opened (see roomTip). */
+export type TipRoom = 'kitchen' | 'gym';
+
+/**
+ * One tip inside the Kitchen or the Gym, the first time each is opened, after
+ * the tour: what to do in there, not just where it is. One step each, so it
+ * reads as a pointer rather than a second tour.
+ */
+export const roomTip = (room: TipRoom): TourStep[] =>
+  room === 'kitchen'
+    ? [
+        {
+          target: 'foodTabs',
+          title: t('Logging food'),
+          body: t('Everything you eat goes in from here. Fastest: tap Describe and just say what you ate, and I’ll work out the calories. Camera scans barcodes too.'),
+        },
+      ]
+    : [
+        {
+          target: 'gymStart',
+          title: t('Training'),
+          body: t('Start today’s routine, pick exercises as you go, or save a routine you’ll do again. Runs, walks and rides go here too.'),
+        },
+      ];
+
+/** One tip on the first workout: ticking a set is what runs the rest timer. */
+export const workoutTip = (): TourStep[] => [
+  {
+    target: 'workoutTick',
+    title: t('Your sets'),
+    body: t('Change the weight and reps if they’re different, then tick the set when you finish it. I’ll start your rest timer, and cheer if it’s a record.'),
+  },
+];
+
 /**
  * The one-step tip shown the first time there are two pets (a joint pet joined
  * or adopted): the name plate at the top is the switch between them.
@@ -142,6 +187,7 @@ export function FirstRunTour({
   speaker,
   onPage,
   intro: offerFirst = true,
+  inline = false,
 }: {
   steps: TourStep[];
   onDone: () => void;
@@ -153,9 +199,22 @@ export function FirstRunTour({
    * for a step after one. Finishing on a page leaves them there, to use it.
    */
   onPage?: (page: TourPage | null) => void;
+  /**
+   * Drawn as a layer over its parent rather than over the whole app: for a
+   * page shown as a sheet, where positions come back measured from the sheet
+   * and a full-screen overlay marked everything too high by the sheet's top.
+   * The parent should fill the page; the tip sits as its last child.
+   */
+  inline?: boolean;
 }) {
   const registry = useContext(TourContext);
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const window = useWindowDimensions();
+  // Inline, the layer's own size; otherwise the screen's.
+  const [area, setArea] = useState<{ width: number; height: number } | null>(null);
+  const screenWidth = inline && area ? area.width : window.width;
+  const screenHeight = inline && area ? area.height : window.height;
+  // Targets are placed relative to the overlay itself, wherever it starts.
+  const overlayRef = useRef<View>(null);
   const reduceMotion = useReducedMotion();
   // -1 is the welcome card, before the first step: the tour is offered, not sprung.
   const [index, setIndex] = useState(offerFirst ? -1 : 0);
@@ -191,14 +250,19 @@ export function FirstRunTour({
     setRect(null);
     const look = () => {
       const node = step.target ? registry?.find(step.target)?.current : undefined;
-      node?.measureInWindow((x, y, width, height) => {
-        if (cancelled || !(width > 0 && height > 0)) return;
-        setRect((current) =>
-          current && current.x === x && current.y === y && current.width === width && current.height === height
-            ? current
-            : { x, y, width, height },
-        );
-      });
+      const place = (originX: number, originY: number) =>
+        node?.measureInWindow((targetX, targetY, width, height) => {
+          if (cancelled || !(width > 0 && height > 0)) return;
+          const x = targetX - originX;
+          const y = targetY - originY;
+          setRect((current) =>
+            current && current.x === x && current.y === y && current.width === width && current.height === height
+              ? current
+              : { x, y, width, height },
+          );
+        });
+      if (inline && overlayRef.current) overlayRef.current.measureInWindow((x, y) => place(x, y));
+      else place(0, 0);
     };
     look();
     const timer = setInterval(look, 250);
@@ -269,9 +333,14 @@ export function FirstRunTour({
   // The pointer between box and target, kept inside the box's edges.
   const pointerX = rect ? Math.max(left + 18, Math.min(rect.x + rect.width / 2 - POINTER / 2, left + width - 18 - POINTER * 2)) : null;
 
-  return (
-    <Modal transparent animationType="fade" visible onRequestClose={finish} statusBarTranslucent>
-      <View style={styles.overlay} testID="first-run-tour">
+  const layer = (
+      <View
+        ref={overlayRef}
+        collapsable={false}
+        style={inline ? styles.inlineOverlay : styles.overlay}
+        onLayout={inline ? (event) => setArea({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height }) : undefined}
+        testID="first-run-tour"
+      >
         {/* The dim, in four panels round the target rather than one sheet over
             everything, so the thing being shown stays in its own full colour. */}
         {rect ? (
@@ -368,6 +437,12 @@ export function FirstRunTour({
           </View>
         </View>
       </View>
+  );
+  return inline ? (
+    layer
+  ) : (
+    <Modal transparent animationType="fade" visible onRequestClose={finish} statusBarTranslucent>
+      {layer}
     </Modal>
   );
 }
@@ -389,6 +464,7 @@ const CORNER_WEIGHT = 4;
 
 const styles = themedStyles(() => ({
   overlay: { flex: 1 },
+  inlineOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 1000, elevation: 1000 },
   dim: { position: 'absolute', backgroundColor: 'rgba(20, 15, 11, 0.66)' },
   corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: world.surface },
   cornerTL: { left: 0, top: 0, borderLeftWidth: CORNER_WEIGHT, borderTopWidth: CORNER_WEIGHT },

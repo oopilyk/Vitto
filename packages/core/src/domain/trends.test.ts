@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HealthEvent, MealMetadata } from './health';
 import { PROFILE_SURVEY_DEFAULTS, type BodyProfile } from './macroTargets';
-import { foodTrends, stepTrends } from './trends';
+import { foodTrends, sleepTrends, stepTrends } from './trends';
 
 const profile = {
   age: 30, sex: 'other', heightCm: 173, weightKg: 73, heightUnit: 'cm', weightUnit: 'kg', activity: 'moderate', goal: 'maintain',
@@ -75,5 +75,41 @@ describe('stepTrends', () => {
     const trends = stepTrends([steps(5, 4000), steps(4, 8000)], 10000, 7, today);
     expect(trends.weekendAverage).toBe(4000);
     expect(trends.weekdayAverage).toBe(8000);
+  });
+});
+
+const sleep = (daysAgo: number, minutes: number): HealthEvent => {
+  const morning = new Date(2026, 10, 6 - daysAgo, 7);
+  const night = `${morning.getFullYear()}-${String(morning.getMonth() + 1).padStart(2, '0')}-${String(morning.getDate()).padStart(2, '0')}`;
+  return { id: `z${(n += 1)}`, userId: 'u', occurredAt: morning.toISOString(), type: 'SLEEP', source: 'healthkit', metadata: { asleepMinutes: minutes, night } };
+};
+
+describe('sleepTrends', () => {
+  it('averages the nights that came in, last night included, and finds the longest and shortest', () => {
+    // 5 and 6 mornings back are Sunday and Saturday: the weekend's nights.
+    const trends = sleepTrends([sleep(0, 480), sleep(1, 360), sleep(5, 540), sleep(6, 500), sleep(9, 400)], 7, today);
+    expect(trends.days).toHaveLength(7);
+    expect(trends.days.map((day) => day.minutes)).toEqual([500, 540, 0, 0, 0, 360, 480]);
+    expect(trends.countedNights).toBe(4);
+    expect(trends.average).toBe(470);
+    expect(trends.goalNights).toBe(3);
+    expect(trends.longest?.minutes).toBe(540);
+    expect(trends.shortest?.minutes).toBe(360);
+    expect(trends.weekendAverage).toBe(520);
+    expect(trends.weeknightAverage).toBe(420);
+    // The week before has only the 400.
+    expect(trends.changeMinutes).toBe(70);
+  });
+
+  it('counts nights at the goal in a row, still alive before last night comes in', () => {
+    expect(sleepTrends([sleep(0, 450), sleep(1, 430), sleep(2, 300)], 7, today).streak).toBe(2);
+    expect(sleepTrends([sleep(1, 430), sleep(2, 500)], 7, today).streak).toBe(2);
+    expect(sleepTrends([sleep(0, 300), sleep(1, 500)], 7, today).streak).toBe(0);
+  });
+
+  it('is empty with no sleep', () => {
+    const trends = sleepTrends([], 30, today);
+    expect(trends.days).toHaveLength(30);
+    expect(trends).toMatchObject({ countedNights: 0, average: null, changeMinutes: null, longest: null, streak: 0 });
   });
 });

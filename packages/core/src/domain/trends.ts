@@ -4,9 +4,11 @@ import { calculateMacroTargets } from './macroTargets';
 import { calorieEstimate } from './macros';
 import { countedStepRows } from './nutritionSummary';
 import { mealName } from './repeatableMeals';
+import { SLEEP_GOAL_MINUTES, sleepByNight } from './sleepRecap';
+import { toDateKey } from './streaks';
 
 /**
- * The Today cards' "Trends" pages: the last week or month of food and steps,
+ * The Today cards' "Trends" pages: the last week or month of food, steps and sleep,
  * day by day, with the averages and the few facts worth knowing.
  *
  * Averages leave out today, which is not over yet, and days with nothing
@@ -227,5 +229,84 @@ export const stepTrends = (
     streak,
     weekdayAverage: round(mean(counted.filter((entry) => !weekend(entry)).map((entry) => entry.steps))),
     weekendAverage: round(mean(counted.filter(weekend).map((entry) => entry.steps))),
+  };
+};
+
+// ---- sleep ------------------------------------------------------------------
+
+export interface SleepDay {
+  /** The morning the night ended: a night belongs to the day it ended. */
+  date: Date;
+  isToday: boolean;
+  /** Minutes asleep; 0 when no night came in. */
+  minutes: number;
+}
+
+export interface SleepTrends {
+  days: SleepDay[];
+  goal: number;
+  /**
+   * Nights that came in: what the averages are over. Unlike steps, last
+   * night counts: it is over by the time it arrives.
+   */
+  countedNights: number;
+  average: number | null;
+  /** Average minutes against the window before this one; null when either has no nights. */
+  changeMinutes: number | null;
+  goalNights: number;
+  longest: SleepDay | null;
+  shortest: SleepDay | null;
+  /** Nights at the goal in a row, up to last night (or the night before, while last night has not come in). */
+  streak: number;
+  /** Friday and Saturday nights (ending on a weekend morning) against the rest. */
+  weekendAverage: number | null;
+  weeknightAverage: number | null;
+}
+
+export const sleepTrends = (
+  events: readonly HealthEvent[],
+  window: TrendWindow = 7,
+  today: Date = new Date(),
+): SleepTrends => {
+  const nights = sleepByNight(events);
+  const goal = SLEEP_GOAL_MINUTES;
+  const day = (date: Date): SleepDay => ({
+    date,
+    isToday: keyOf(date) === keyOf(today),
+    minutes: Math.round(nights.get(toDateKey(date))?.metadata.asleepMinutes ?? 0),
+  });
+  const days = windowDays(today, window).map(day);
+  const counted = days.filter((entry) => entry.minutes > 0);
+  const average = round(mean(counted.map((entry) => entry.minutes)));
+  const before = round(
+    mean(
+      windowDays(addDays(startOfDay(today), -window), window)
+        .map(day)
+        .filter((entry) => entry.minutes > 0)
+        .map((entry) => entry.minutes),
+    ),
+  );
+
+  let streak = 0;
+  // Last night not in yet: the run is still alive from the night before.
+  const first = day(startOfDay(today)).minutes > 0 ? 0 : 1;
+  for (let back = first; back < 366; back += 1) {
+    if (day(addDays(startOfDay(today), -back)).minutes < goal) break;
+    streak += 1;
+  }
+
+  const weekend = (entry: SleepDay) => entry.date.getDay() === 0 || entry.date.getDay() === 6;
+  return {
+    days,
+    goal,
+    countedNights: counted.length,
+    average,
+    changeMinutes: average === null || before === null ? null : average - before,
+    goalNights: counted.filter((entry) => entry.minutes >= goal).length,
+    longest: counted.reduce<SleepDay | null>((top, entry) => (!top || entry.minutes > top.minutes ? entry : top), null),
+    shortest: counted.reduce<SleepDay | null>((low, entry) => (!low || entry.minutes < low.minutes ? entry : low), null),
+    streak,
+    weekendAverage: round(mean(counted.filter(weekend).map((entry) => entry.minutes))),
+    weeknightAverage: round(mean(counted.filter((entry) => !weekend(entry)).map((entry) => entry.minutes))),
   };
 };

@@ -41,6 +41,7 @@ import { LogProgress, logHaptic } from '../components/logKit';
 import { whenLabel } from '../petWorld/whenLabel';
 import { DragList } from '../components/DragList';
 import { DEFAULT_REST_MS, RestTimer, type Rest } from '../components/RestTimer';
+import { FirstRunTour, useTourTarget, workoutTip } from '../tour/FirstRunTour';
 import { TIER_COLOR } from '../components/StrengthMap';
 import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { startRest, stopRest } from '../services/restTimer';
@@ -66,6 +67,11 @@ interface Props {
    * handed to that page; the room keeps the routines and a Resume card.
    */
   onOpenSession?: () => void;
+  /**
+   * The one-time tip on ticking sets (see workoutTip), while it is still to be
+   * seen. Shown on a workout in progress, once there is a set to tick.
+   */
+  setsTip?: { onDone: () => void } | null;
   /** The session page opened from the room: it picks the session up without saying so. */
   quietResume?: boolean;
   onClose: () => void;
@@ -267,8 +273,12 @@ export function WorkoutScreen({
   onOpenPast,
   onOpenSession,
   quietResume = false,
+  setsTip = null,
 }: Props) {
   const [mode, setMode] = useState<Mode>('log');
+  // What the Gym's tip and the first-workout tip point at (see FirstRunTour).
+  const gymStartTourRef = useTourTarget('gymStart');
+  const firstTickTourRef = useTourTarget('workoutTick');
   const [name, setName] = useState(editing?.name ?? DEFAULT_SESSION_NAME);
   /** A run's own minutes, typed on its card. Everything else is timed (see sessionMinutes). */
   const [duration, setDuration] = useState(editing?.workoutType === 'cardio' ? String(editing.durationMinutes ?? '') : '');
@@ -380,6 +390,8 @@ export function WorkoutScreen({
   }, [startWithCardio]);
 
   const routineMode = mode === 'routine';
+  /** The first set there is to tick: a run or ride has none (see the workout tip). */
+  const firstTickExerciseId = exercises.find((exercise) => !exercise.distance && exercise.sets.length > 0)?.id;
 
   // Notes sit at the foot of the session, so the keyboard opens over them:
   // once it has made room, bring the end of the page up to meet it.
@@ -1333,7 +1345,7 @@ export function WorkoutScreen({
         <>
           {/* ---- today, from the split */}
           {rotation ? (
-            <View style={[styles.todayCard, styles.todayCardRoom]} testID="rotation-today">
+            <View ref={gymStartTourRef} collapsable={false} style={[styles.todayCard, styles.todayCardRoom]} testID="rotation-today">
               <View style={styles.todayHeadRoom}>
                 <Text style={styles.todayKicker}>{t('TODAY · DAY {day} OF {total}', { day: rotation.index + 1, total: rotation.length })}</Text>
                 {rotationSchedule && rotation.length > 1 ? (
@@ -1439,7 +1451,7 @@ export function WorkoutScreen({
             </>
           ) : null}
 
-          <View style={[styles.roomButtons, { marginTop: 12 }]}>
+          <View ref={rotation ? undefined : gymStartTourRef} collapsable={false} style={[styles.roomButtons, { marginTop: 12 }]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('Pick exercises')}
@@ -1959,6 +1971,7 @@ export function WorkoutScreen({
                           do comes off with the − beside it. */}
                       {routineMode ? null : (
                         <Pressable
+                          ref={exercise.id === firstTickExerciseId && index === 0 ? firstTickTourRef : undefined}
                           accessibilityRole="checkbox"
                           accessibilityState={{ checked: ticked.has(set.id) }}
                           accessibilityLabel={t('Set {set} of {exercise} done', { set: index + 1, exercise: t(exercise.name) })}
@@ -2213,6 +2226,12 @@ export function WorkoutScreen({
               />
             </View>
           </View>
+        ) : null}
+        {/* Drawn inside the page, not over the app: in a sheet, where things
+            positions are measured from the sheet, so a full-screen overlay marked the
+            wrong row (see FirstRunTour's inline). */}
+        {setsTip && firstTickExerciseId && !routineMode && !editing ? (
+          <FirstRunTour steps={workoutTip()} onDone={setsTip.onDone} intro={false} inline />
         ) : null}
       </View>
     </SheetPage>

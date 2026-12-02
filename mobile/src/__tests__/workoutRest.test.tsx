@@ -93,3 +93,25 @@ describe('ticking a set', () => {
     expect(formatRest(-10)).toBe('0:00');
   });
 });
+
+describe('the first-workout tip', () => {
+  const tipShown = (tree: renderer.ReactTestRenderer) =>
+    tree.root.findAll((node) => node.type === Text && [node.props.children].flat().join('').toUpperCase() === 'YOUR SETS').length > 0;
+
+  it('waits for a set to tick, then points at it once', () => {
+    const onDone = jest.fn();
+    const tree = render({ setsTip: { onDone } });
+    // Nothing to tick yet: no tip.
+    expect(tipShown(tree)).toBe(false);
+    act(() => find(tree, label('Load routine Push')).props.onPress());
+    expect(tipShown(tree)).toBe(true);
+    act(() => tree.unmount());
+  });
+
+  it('is not shown once seen (no setsTip)', () => {
+    const tree = render();
+    act(() => find(tree, label('Load routine Push')).props.onPress());
+    expect(tipShown(tree)).toBe(false);
+    act(() => tree.unmount());
+  });
+});

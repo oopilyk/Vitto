@@ -11,6 +11,7 @@ import { LogProgress } from '../components/logKit';
 import { WaterLog, type WaterLogProps } from '../components/WaterLog';
 import { layout } from '../theme';
 import { formatLocale, t, tx } from '../i18n';
+import { useTourTarget } from '../tour/FirstRunTour';
 import {
   PanelActionBar,
   PanelEmpty,
@@ -113,6 +114,8 @@ export function FoodPanel({ renderMealLogger, today, savedMeals = [], onLogSaved
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // What the Kitchen's tip points at (see roomTip).
+  const tabsTourRef = useTourTarget('foodTabs');
   const tabs: { icon: FoodTab; label: string; hint: string }[] = [
     { icon: 'search', label: t('Search'), hint: t('Search foods') },
     { icon: 'camera', label: t('Camera'), hint: t('Scan a barcode or photograph a meal') },
@@ -123,15 +126,17 @@ export function FoodPanel({ renderMealLogger, today, savedMeals = [], onLogSaved
   return (
     <PanelPage
       footer={
-        <PanelActionBar
-          active={tab}
-          actions={tabs.map((item) => ({
-            ...item,
-            onPress: () => {
-              if (item.icon !== tab) show(item.icon);
-            },
-          }))}
-        />
+        <View ref={tabsTourRef} collapsable={false}>
+          <PanelActionBar
+            active={tab}
+            actions={tabs.map((item) => ({
+              ...item,
+              onPress: () => {
+                if (item.icon !== tab) show(item.icon);
+              },
+            }))}
+          />
+        </View>
       }
     >
       {null}

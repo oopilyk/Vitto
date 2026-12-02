@@ -38,8 +38,12 @@ export const sleepBand = (minutes: number): SleepBand =>
 const nightOf = (event: HealthEvent<SleepMetadata>): string =>
   event.metadata.night ?? toDateKey(new Date(event.occurredAt));
 
-export const sleepRecap = (events: readonly HealthEvent[], day: Date = new Date()): SleepRecap => {
-  // One per night: the longest, should a night ever have come in twice.
+/**
+ * Minutes asleep by night (keyed by the morning it ended, YYYY-MM-DD): one
+ * per night, the longest should a night ever have come in twice, leaving out
+ * taken-back logs and nonsense.
+ */
+export const sleepByNight = (events: readonly HealthEvent[]): Map<string, HealthEvent<SleepMetadata>> => {
   const byNight = new Map<string, HealthEvent<SleepMetadata>>();
   for (const event of liveEvents(events)) {
     if (event.type !== 'SLEEP') continue;
@@ -50,6 +54,11 @@ export const sleepRecap = (events: readonly HealthEvent[], day: Date = new Date(
     const kept = byNight.get(key);
     if (!kept || minutes > kept.metadata.asleepMinutes) byNight.set(key, sleep);
   }
+  return byNight;
+};
+
+export const sleepRecap = (events: readonly HealthEvent[], day: Date = new Date()): SleepRecap => {
+  const byNight = sleepByNight(events);
 
   const week: number[] = [];
   for (let back = 0; back < 7; back += 1) {

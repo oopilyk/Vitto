@@ -3,6 +3,7 @@ import { Text } from 'react-native';
 import { PROFILE_SURVEY_DEFAULTS, type BodyProfile, type HealthEvent } from '@vitto/core';
 import { FoodTrendsScreen } from '../screens/FoodTrendsScreen';
 import { StepTrendsScreen } from '../screens/StepTrendsScreen';
+import { SleepTrendsScreen } from '../screens/SleepTrendsScreen';
 
 const profile = {
   age: 30, sex: 'other', heightCm: 173, weightKg: 73, heightUnit: 'cm', weightUnit: 'kg', activity: 'moderate', goal: 'maintain',
@@ -37,5 +38,48 @@ describe('trends pages', () => {
     expect(all).toContain('goal day in a row');
     expect(all).toContain(' mi');
     act(() => tree.unmount());
+  });
+
+  it('sleep shows the average night, the longest and the run of full nights', () => {
+    const night = (n: number, minutes: number): HealthEvent => {
+      const d = new Date(); d.setDate(d.getDate() - n); d.setHours(7, 0, 0, 0);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return { id: `z${n}`, userId: 'u', occurredAt: d.toISOString(), type: 'SLEEP', source: 'healthkit', metadata: { asleepMinutes: minutes, night: key } };
+    };
+    let tree!: renderer.ReactTestRenderer;
+    act(() => { tree = renderer.create(<SleepTrendsScreen events={[night(0, 480), night(1, 420)]} petName="Blue" onClose={() => {}} />); });
+    const all = texts(tree);
+    expect(all).toContain('7h 30m');
+    expect(all).toContain('8h');
+    expect(all).toContain('full nights in a row');
+    expect(all).toContain('2/2');
+    act(() => tree.unmount());
+  });
+});
+
+describe('trend bars', () => {
+  it('draws every bar in the chart’s colour, softly, and the tapped one solid', () => {
+    const { TrendBars } = require('../components/TrendBars');
+    const { Text, View } = require('react-native');
+    const day = (n: number) => new Date(2026, 10, n);
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <TrendBars bars={[{ date: day(1), value: 480 }, { date: day(2), value: 300 }]} goal={420} format={(value: number) => `${value}m`} unit="asleep" color="#123456" valueLabels />,
+      );
+    });
+    const opacities = () =>
+      tree.root
+        .findAllByType(View)
+        .map((node: any) => [node.props.style].flat(3).find((style: any) => style && style.backgroundColor === '#123456'))
+        .filter(Boolean)
+        .map((style: any) => style.opacity);
+    expect(opacities()).toEqual([0.45, 0.45]);
+    const texts = tree.root.findAllByType(Text).map((node: any) => [node.props.children].flat().join(''));
+    expect(texts).toEqual(expect.arrayContaining(['480m', '300m']));
+    expect(texts).not.toContain('goal');
+    act(() => tree.root.findAll((node: any) => typeof node.props.onPress === 'function')[1]!.props.onPress());
+    expect(opacities()).toEqual([0.45, 1]);
+    tree.unmount();
   });
 });

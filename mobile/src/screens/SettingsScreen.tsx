@@ -42,6 +42,8 @@ interface Props {
   /** The appearance choice, for its row's value ("System", "Dark"...). */
   appearanceLabel?: string;
   onOpenAppearance?: () => void;
+  /** Shows the tour and the screens' tips again, from the start. */
+  onReplayTips?: () => void;
   /** The background music; absent hides the switch. */
   musicOn?: boolean;
   onMusicChange?: (on: boolean) => void;
@@ -121,6 +123,7 @@ export function SettingsScreen({
   onOpenCareAreas,
   appearanceLabel,
   onOpenAppearance,
+  onReplayTips,
   musicOn,
   onMusicChange,
   voiceOn,
@@ -226,6 +229,7 @@ export function SettingsScreen({
         ) : null}
         {/* Chosen here (see chooseLanguage); the same setting as Settings > Vitto > Language. */}
         <NavRow title={t('Language')} value={LANGUAGE_NAME[getLocale()]} onPress={chooseLanguage} testID="open-language" />
+        {onReplayTips ? <NavRow title={t('Replay tour and tips')} onPress={onReplayTips} testID="replay-tips" /> : null}
       </NavGroup>
 
       {/* Always reachable, not only next to a purchase: App Review asks for both. */}

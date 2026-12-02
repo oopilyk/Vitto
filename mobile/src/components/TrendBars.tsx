@@ -8,6 +8,8 @@ import { colors, fonts, themedStyles } from '../theme';
 const CHART_HEIGHT = 150;
 /** A day with anything in it shows at least this tall, so a small day still reads. */
 const MIN_BAR = 4;
+/** Every bar but the tapped one: soft, but still clear on a dark card. */
+const SOFT = 0.45;
 const DENSE_LABEL_WIDTH = 44;
 /** Centred under its bar, except at either end, where it lines up with the chart's edge instead of overhanging it. */
 const denseLabelAt = (index: number, count: number) => {
@@ -25,29 +27,33 @@ export interface TrendBar {
 }
 
 /**
- * One bar a day, with the goal as a dashed line across. A bar that reached
- * the goal is filled in full colour, the rest softer, and today (not over
- * yet) lighter still. Tapping a bar reads out that day above the chart.
+ * One bar a day, with the goal as a dashed line across. Every bar is the same
+ * soft shade of the chart's colour; the one tapped turns solid and reads out
+ * that day above the chart. Whether a day reached the goal is the line's job.
  */
 export function TrendBars({
   bars,
   goal,
   format,
   unit,
-  color,
+  color = colors.coral,
+  valueLabels = false,
 }: {
   bars: readonly TrendBar[];
   goal?: number;
   format: (value: number) => string;
   unit: string;
-  /** The bars' colour, in place of coral (the water chart is blue). */
+  /** The chart's colour: each trend has its own (sleep indigo, steps green, food amber, water blue). */
   color?: string;
+  /** Each bar's figure above it (`format`), on the week view; too crowded on the month's. */
+  valueLabels?: boolean;
 }) {
   // Picked by day, not by position: switching 7 → 30 days kept the 5th bar
   // picked, which was another day entirely (and often an empty one).
   const [picked, setPicked] = useState<string | null>(null);
-  const top = Math.max(1, goal ?? 0, ...bars.map((bar) => bar.value)) * 1.08;
   const dense = bars.length > 10;
+  // Room above the tallest bar for its figure, when figures are shown.
+  const top = Math.max(1, goal ?? 0, ...bars.map((bar) => bar.value)) * (valueLabels && !dense ? 1.2 : 1.08);
   const shown = bars.find((bar) => dayKey(bar.date) === picked) ?? null;
   return (
     <View>
@@ -59,11 +65,11 @@ export function TrendBars({
       <View style={styles.chart}>
         {goal ? (
           <View style={[styles.goal, { bottom: (goal / top) * CHART_HEIGHT }]} pointerEvents="none">
-            <Text style={styles.goalLabel}>{t('goal')}</Text>
+            {/* With each bar's figure shown, the word would sit on the last one's. */}
+            {valueLabels && !dense ? null : <Text style={styles.goalLabel}>{t('goal')}</Text>}
           </View>
         ) : null}
         {bars.map((bar) => {
-          const met = goal !== undefined && bar.value >= goal * 0.9;
           const on = dayKey(bar.date) === picked;
           return (
             <Pressable
@@ -76,14 +82,16 @@ export function TrendBars({
               }}
               style={styles.column}
             >
+              {valueLabels && !dense && bar.value > 0 ? (
+                <Text style={[styles.valueLabel, on && styles.valueLabelOn]} numberOfLines={1} adjustsFontSizeToFit>
+                  {format(bar.value)}
+                </Text>
+              ) : null}
               <View
                 style={[
                   styles.bar,
                   { height: Math.max(bar.value > 0 ? MIN_BAR : 0, (bar.value / top) * CHART_HEIGHT), borderRadius: dense ? 2 : 5 },
-                  met ? styles.barMet : styles.barSoft,
-                  bar.isToday && styles.barToday,
-                  on && styles.barPicked,
-                  color ? { backgroundColor: color } : null,
+                  { backgroundColor: color, opacity: on ? 1 : SOFT },
                 ]}
               />
             </Pressable>
@@ -140,11 +148,8 @@ const styles = themedStyles(() => ({
   chart: { height: CHART_HEIGHT, flexDirection: 'row', alignItems: 'flex-end', gap: 3 },
   column: { flex: 1, height: CHART_HEIGHT, justifyContent: 'flex-end' },
   bar: { width: '100%' },
-  barMet: { backgroundColor: colors.coral },
-  // The wash alone all but vanished on a dark card.
-  barSoft: { backgroundColor: colors.coral, opacity: 0.4 },
-  barToday: { opacity: 0.55 },
-  barPicked: { backgroundColor: colors.coralDeep, opacity: 1 },
+  valueLabel: { fontFamily: fonts.ui, fontSize: 10, color: colors.muted, textAlign: 'center', marginBottom: 3, fontVariant: ['tabular-nums'] },
+  valueLabelOn: { color: colors.ink, fontWeight: '600' },
   goal: {
     position: 'absolute',
     left: 0,

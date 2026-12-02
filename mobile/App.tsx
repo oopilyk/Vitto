@@ -82,6 +82,7 @@ import { WeeklyRecapScreen } from './src/screens/WeeklyRecapScreen';
 import { LiftProgressScreen } from './src/screens/LiftProgressScreen';
 import { FoodTrendsScreen } from './src/screens/FoodTrendsScreen';
 import { StepTrendsScreen } from './src/screens/StepTrendsScreen';
+import { SleepTrendsScreen } from './src/screens/SleepTrendsScreen';
 import { PersonalityScreen } from './src/screens/PersonalityScreen';
 import { CompanionMemoriesScreen } from './src/screens/CompanionMemoriesScreen';
 import { NotificationsScreen } from './src/screens/NotificationsScreen';
@@ -176,6 +177,7 @@ type RootStackParamList = {
   // The Today cards' "Trends & averages".
   FoodTrends: undefined;
   StepTrends: undefined;
+  SleepTrends: undefined;
   // Settings' own pages, each pushed from its row there.
   Preferences: undefined;
   CareAreas: undefined;
@@ -247,6 +249,10 @@ const WEIGHT_HISTORY_DAYS = 365;
  * The body values are metric regardless — that is how they are stored — and are
  * onboarding-v2's more realistic starting figures rather than round numbers.
  */
+/** The one-time tips past the tour, in the order they are stored. */
+const SCREEN_TIPS = ['kitchen', 'gym', 'sets'] as const;
+type ScreenTip = (typeof SCREEN_TIPS)[number];
+
 const DEFAULT_PROFILE: BodyProfile = withMeasurementSystem(
   {
     age: 30,
@@ -843,6 +849,37 @@ function VittoApp() {
   const finishSwitchTip = () => {
     setSwitchTipPending(false);
     void AsyncStorage.setItem(switchTipKey, '1').catch(() => undefined);
+  };
+
+  /**
+   * One-time tips inside the Kitchen, the Gym and the first workout (see
+   * roomTip / workoutTip): each shown once per account on this phone, after
+   * the tour, and remembered when dismissed, like the tour.
+   */
+  const tipKey = (tip: ScreenTip) => `vitto.tipDone.${tip}.${userId}`;
+  const [tipsPending, setTipsPending] = useState<Record<ScreenTip, boolean>>({ kitchen: false, gym: false, sets: false });
+  useEffect(() => {
+    if (!dataReady || !pet) return;
+    let cancelled = false;
+    void Promise.all(SCREEN_TIPS.map((tip) => AsyncStorage.getItem(tipKey(tip)).catch(() => '1')))
+      .then((values) => {
+        if (cancelled) return;
+        setTipsPending({ kitchen: values[0] !== '1', gym: values[1] !== '1', sets: values[2] !== '1' });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dataReady, Boolean(pet), userId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const finishTip = (tip: ScreenTip) => {
+    setTipsPending((current) => ({ ...current, [tip]: false }));
+    void AsyncStorage.setItem(tipKey(tip), '1').catch(() => undefined);
+  };
+
+  /** From Settings: the tour, then each tip, as if for the first time. */
+  const replayTips = () => {
+    void AsyncStorage.multiRemove([tourKey, ...SCREEN_TIPS.map(tipKey)]).catch(() => undefined);
+    setTipsPending({ kitchen: true, gym: true, sets: true });
+    setTourPending(true);
   };
 
   // Adopted: the draft has done its job.
@@ -3318,6 +3355,8 @@ function VittoApp() {
       // well closed it twice, and the second went back past it.
       onFinish={completeWorkout}
       onClose={onClose}
+      // The session page only (the room is its routines), after the tour.
+      setsTip={!inRoom && tourPending === false && tipsPending.sets ? { onDone: () => finishTip('sets') } : null}
     />
   );
 
@@ -3470,6 +3509,11 @@ function VittoApp() {
                       }
                     : null
               }
+              roomTips={
+                tourPending === false
+                  ? { pending: { kitchen: tipsPending.kitchen, gym: tipsPending.gym }, onDone: finishTip }
+                  : null
+              }
             />
           )}
         </RootStack.Screen>
@@ -3583,6 +3627,11 @@ function VittoApp() {
             />
           )}
         </RootStack.Screen>
+        <RootStack.Screen name="SleepTrends">
+          {({ navigation }) => (
+            <SleepTrendsScreen events={events} petName={livePet?.name ?? t('Your pet')} onClose={() => navigation.goBack()} />
+          )}
+        </RootStack.Screen>
         <RootStack.Screen name="ActivityHistory">
           {({ navigation }) => (
             <ActivityHistoryScreen
@@ -3623,6 +3672,10 @@ function VittoApp() {
                 preference === 'system' ? (scheme === 'dark' ? t('System · Dark') : t('System · Light')) : APPEARANCE_LABEL[preference]
               }
               onOpenAppearance={() => navigation.navigate('Appearance')}
+              onReplayTips={() => {
+                replayTips();
+                navigation.popTo('Dashboard');
+              }}
               musicOn={musicEnabled ?? undefined}
               onMusicChange={(next) => {
                 setMusicEnabled(next);
@@ -3901,6 +3954,7 @@ function VittoApp() {
               onStepGoalChange={setStepGoal}
               onOpenFoodTrends={() => navigation.navigate('FoodTrends')}
               onOpenStepTrends={() => navigation.navigate('StepTrends')}
+              onOpenSleepTrends={() => navigation.navigate('SleepTrends')}
               onOpenLiftProgress={() => navigation.navigate('LiftProgress', { from: 'Today' })}
               onOpenWeight={() => navigation.navigate('Weight')}
               onOpenWeek={() => navigation.navigate('WeeklyRecap')}

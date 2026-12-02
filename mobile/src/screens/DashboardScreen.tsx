@@ -2,7 +2,7 @@ import { CareToastBanner } from '../petWorld/CareToastBanner';
 import type { WeighInPromptProps } from '../petWorld/WeighInPrompt';
 import { useEffect, useRef, useState } from 'react';
 import { useScreenFocused } from '../hooks/useScreenFocused';
-import { FirstRunTour, TourProvider, type TourPage, type TourStep } from '../tour/FirstRunTour';
+import { FirstRunTour, TourProvider, roomTip, type TipRoom, type TourPage, type TourStep } from '../tour/FirstRunTour';
 import { Platform, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {
@@ -132,6 +132,11 @@ interface Props {
   onAchievementUnlockComplete?: () => void;
   /** The first-run tour, while it is still to be seen (see FirstRunTour). */
   tour?: { steps: TourStep[]; onDone: () => void; onPage?: (page: TourPage | null) => void; intro?: boolean } | null;
+  /**
+   * The Kitchen's and the Gym's one-time tips (see roomTip): which are still to
+   * be seen, shown the first time that room is opened once the tour is done.
+   */
+  roomTips?: { pending: Partial<Record<TipRoom, boolean>>; onDone: (room: TipRoom) => void } | null;
 }
 
 /** How long the bubble waits for the pet's own remark before saying the stock line. */
@@ -173,6 +178,7 @@ export function DashboardScreen({
   achievementUnlock,
   onAchievementUnlockComplete,
   tour,
+  roomTips,
 }: Props) {
   const [environment, setEnvironment] = useState<EnvironmentId>('main');
 
@@ -352,6 +358,8 @@ export function DashboardScreen({
       ) : tour ? (
         // After any celebration, never on top of one.
         <FirstRunTour steps={tour.steps} onDone={tour.onDone} onPage={tour.onPage} speaker={pet.name} intro={tour.intro} />
+      ) : environment !== 'main' && roomTips?.pending[environment] ? (
+        <FirstRunTour key={environment} steps={roomTip(environment)} onDone={() => roomTips.onDone(environment)} speaker={pet.name} intro={false} />
       ) : null}
     </View>
     </TourProvider>

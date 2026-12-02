@@ -39,9 +39,17 @@ export function FoodTrendsScreen({ events, profile, onClose }: Props) {
       <SettingsSection
         first
         title={t('Calories each day')}
-        description={t("Against your target of {calories} kcal. Today is lighter: it isn't over yet.", { calories: kcal(targets.calories) })}
+        description={t('Against your target of {calories} kcal.', { calories: kcal(targets.calories) })}
       >
-        <TrendBars bars={trends.days.map((day) => ({ date: day.date, value: day.calories, isToday: day.isToday }))} goal={targets.calories} format={kcal} unit="kcal" />
+        <TrendBars
+          bars={trends.days.map((day) => ({ date: day.date, value: day.calories, isToday: day.isToday }))}
+          goal={targets.calories}
+          format={kcal}
+          unit="kcal"
+          // Kitchen amber, not the app's coral.
+          color={colors.yellowDeep}
+          valueLabels
+        />
       </SettingsSection>
 
       <SettingsSection
