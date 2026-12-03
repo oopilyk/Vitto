@@ -39,6 +39,25 @@ const open = async (props: { onTierChange?: jest.Mock; onPurchased?: jest.Mock }
 describe('Vitto Plus paywall (test mode)', () => {
   beforeEach(() => jest.clearAllMocks());
 
+  it('leads with the feature that opened it, and says nothing of it once Plus is on', async () => {
+    billingService.status.mockResolvedValue({ enabled: true, tier: 'free', expiresAt: null });
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<PlusPaywall reason="chat" onTierChange={jest.fn()} onClose={() => {}} />);
+    });
+    expect(byTestId(tree, 'plus-reason-chat').length).toBeGreaterThan(0);
+    expect(strings(tree)).toContain('Keep the conversation going');
+    expect(strings(tree)).toContain('50 messages a day instead of 5, and your pet remembers what you tell it.');
+    tree.unmount();
+
+    billingService.status.mockResolvedValue({ enabled: true, tier: 'plus', expiresAt: null });
+    await act(async () => {
+      tree = renderer.create(<PlusPaywall reason="photo" onTierChange={jest.fn()} onClose={() => {}} />);
+    });
+    expect(byTestId(tree, 'plus-reason-photo')).toHaveLength(0);
+    tree.unmount();
+  });
+
   it('leads with Yearly and a 7-day trial, with the timeline and the price under the button', async () => {
     billingService.status.mockResolvedValue({ enabled: true, tier: 'free', expiresAt: null });
     const tree = await open();

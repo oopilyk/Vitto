@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Jersey10_400Regular, useFonts } from '@expo-google-fonts/jersey-10';
+import { Rubik_400Regular, Rubik_500Medium, Rubik_600SemiBold, Rubik_700Bold } from '@expo-google-fonts/rubik';
 import { ActivityIndicator, Alert, AppState, Platform, StatusBar, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -13,7 +14,7 @@ import {
 import { AppearanceContext, useAppearance, useAppearanceState } from './src/appearance';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { Session } from '@supabase/supabase-js';
-import {  assessCondition, birthYearToSave, withCurrentAge, buildDailyRecap, dayGoals,CARE_AREAS, type CareArea, buildLifeContext, newPersonalRecords, toCompanionEvent, withMeasurementSystem, type MeasurementSystem, type WorkoutTemplate, removeTemplate, upsertTemplate, measurementSystemOf, waterMlOf, lastSetsByExercise, repeatableMeals, liveEvents, markRemoved, restoreRemoved, liftingUnit, weighIns, type WeightMetadata, copyableSlot, MEAL_SLOT_LABEL, type MealSlot, type BodyProfile, type PetBreed, type CareLogEntry, type HealthEvent, type MealMetadata, type MealAnalysis, type SavedMeal, savedMealError, savedMealFrom, upsertSavedMeal, removeSavedMeal, repeatMeal, slotForTime, type HydrationMetadata, waterReachesGoal, PROFILE_SURVEY_DEFAULTS, PetHealthEngine, type ForcedPetForm, type ForcedPetStatus, type PetInvite, type PetMember, type PetPersonality, type PersonalityDials, type PetReaction, type PetState, type PetVoice, type CareToast, careToast, type Reminder, type ScreenTimeMetadata, type StepMetadata, SupabaseRepository, type WorkoutMetadata, type Weekday, type TrophyId, TROPHY_IDS, earnedTrophies, type AchievementId, earnedAchievements, newlyUnlocked, DECAY_TICK_MS, activeMembers, applyForcedAilment, canJoinAnotherPet, isOwnPet, applyForcedForm, applyTimeDecay, createPet, errorMessage, getSession, inviteErrorMessage, isDevAccount, setDevFreezeGrant, scheduleDayOn, reconcileSchedule, type TrainingSchedule, isSharedPet, memberDisplayName, mergeCareDiary, newId, normalizeReminderLabel, proposalProblem, onAuthStateChange, partnerEntriesSince, setIdGenerator, signOut, toDateKey, isSameDay, applyDelta, withSurveyDefaults, chooseForm, type PetForm, breedSwitchCost, switchBreed, ownedBreedsOf, coinsOf, BREED_CHANGE_COST, NotEnoughCoinsError, type RoomTheme, ROOM_THEME_COST, ownedRoomThemesOf, roomThemeOf, roomThemeSwitchCost, switchRoomTheme, generateSeedEvents, generateSeedExtras, SEED_SOURCE, normalizeUsername, usernameError, type companion} from '@vitto/core';
+import {  assessCondition, birthYearToSave, withCurrentAge, buildDailyRecap, dayGoals,CARE_AREAS, tracksArea, type CareArea, buildLifeContext, newPersonalRecords, toCompanionEvent, withMeasurementSystem, type MeasurementSystem, type WorkoutTemplate, removeTemplate, upsertTemplate, measurementSystemOf, waterMlOf, lastSetsByExercise, repeatableMeals, liveEvents, markRemoved, restoreRemoved, liftingUnit, weighIns, type WeightMetadata, copyableSlot, MEAL_SLOT_LABEL, type MealSlot, type BodyProfile, type PetBreed, type CareLogEntry, type HealthEvent, type MealMetadata, type MealAnalysis, type SavedMeal, savedMealError, savedMealFrom, upsertSavedMeal, removeSavedMeal, repeatMeal, slotForTime, type HydrationMetadata, waterReachesGoal, PROFILE_SURVEY_DEFAULTS, PetHealthEngine, type ForcedPetForm, type ForcedPetStatus, type PetInvite, type PetMember, type PetPersonality, type PersonalityDials, type PetReaction, type PetState, type PetVoice, type CareToast, careToast, type Reminder, type ScreenTimeMetadata, type StepMetadata, SupabaseRepository, type WorkoutMetadata, type Weekday, type TrophyId, TROPHY_IDS, earnedTrophies, type AchievementId, earnedAchievements, newlyUnlocked, DECAY_TICK_MS, activeMembers, applyForcedAilment, canJoinAnotherPet, isOwnPet, applyForcedForm, applyTimeDecay, createPet, errorMessage, getSession, inviteErrorMessage, isDevAccount, isFreshStartAccount, setDevFreezeGrant, scheduleDayOn, reconcileSchedule, type TrainingSchedule, isSharedPet, memberDisplayName, mergeCareDiary, newId, normalizeReminderLabel, proposalProblem, onAuthStateChange, partnerEntriesSince, setIdGenerator, signOut, toDateKey, isSameDay, applyDelta, withSurveyDefaults, chooseForm, type PetForm, breedSwitchCost, switchBreed, ownedBreedsOf, coinsOf, BREED_CHANGE_COST, NotEnoughCoinsError, type RoomTheme, ROOM_THEME_COST, ownedRoomThemesOf, roomThemeOf, roomThemeSwitchCost, switchRoomTheme, generateSeedEvents, generateSeedExtras, SEED_SOURCE, normalizeUsername, usernameError, type companion} from '@vitto/core';
 import { LocalRepository } from './src/services/localRepository';
 import { billingService } from './src/services/billingService';
 import { listenForAuthLinks } from './src/services/authLinks';
@@ -65,6 +66,7 @@ import { CompanionChatScreen, proposalTitle } from './src/screens/CompanionChatS
 import { CompanionDebugScreen } from './src/screens/CompanionDebugScreen';
 import { companionService, loadCompanionTier, type CompanionProposal } from './src/services/companionService';
 import { PlusScreen } from './src/screens/PlusScreen';
+import type { PlusReason } from './src/components/PlusPaywall';
 import { ChooseCompanionScreen } from './src/screens/ChooseCompanionScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { PreferencesScreen } from './src/screens/PreferencesScreen';
@@ -162,8 +164,10 @@ type RootStackParamList = {
   Companion: undefined;
   // DEV ONLY, reached from Today's dev panel: what the pet is about to be told.
   CompanionDebug: undefined;
-  // Vitto Plus: the perks and (test mode) the purchase. From Settings and the chat's limit.
-  Plus: undefined;
+  // Vitto Plus: the perks and the purchase. From Settings, and from each Plus
+  // feature someone reaches for (`reason`), which the page leads with and
+  // which they are taken back to once it is bought.
+  Plus: { reason?: PlusReason } | undefined;
   // Switching the pet's animal, for coins. Pushed from Settings.
   ChooseCompanion: undefined;
   // Profile's own pages, each pushed from its row there.
@@ -340,11 +344,16 @@ const confirmDialog = (title: string, message: string, confirmLabel: string, des
 const MAX_ANNOUNCED_AT_ONCE = 3;
 
 export default function App() {
-  // The pet world's pixel face (fonts.pixel). Nothing waits on it: text falls
-  // back to the platform font for the moment it takes to load.
-  useFonts({ Jersey10_400Regular });
+  // The pet world's pixel face (fonts.pixel) and the rounded one of sign-in and
+  // onboarding (ONB_FONT). The app waits the moment they take to load: text
+  // drawn before its font arrived kept the platform font for good (the new
+  // architecture does not lay out unchanged text again), so a cold start into
+  // sign-in or onboarding stayed in the system face. A font that fails to load
+  // does not hold the app up; its text falls back.
+  const [fontsLoaded, fontError] = useFonts({ Jersey10_400Regular, Rubik_400Regular, Rubik_500Medium, Rubik_600SemiBold, Rubik_700Bold });
   const appearance = useAppearanceState();
   setActiveColorScheme(appearance.scheme);
+  if (!fontsLoaded && !fontError) return null;
   return (
     <AppearanceContext.Provider value={appearance}>
       <VittoApp />
@@ -451,8 +460,16 @@ function VittoApp() {
       })
       .catch(() => setReminders([]));
     void reminderPermissionStatus().then(setReminderPermission);
+    // Read again on every return to the app: iOS Settings is where a "no" is
+    // changed, and Settings here has to say what the phone will really do.
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void reminderPermissionStatus().then(setReminderPermission);
+    });
+    return () => foreground.remove();
   }, []);
   const [isSeeding, setIsSeeding] = useState(false);
+  /** The user id of a fresh-start test account that has just signed in, until it is wiped. */
+  const freshStartPending = useRef<string | null>(null);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [dataReady, setDataReady] = useState(false);
   /**
@@ -631,6 +648,10 @@ function VittoApp() {
   useEffect(() => {
     if (pet?.name) void scheduleWeeklyRecap(pet.name);
   }, [pet?.name]);
+  // What the switches show: on only when iOS will really deliver them. The
+  // saved choice defaults to on, which read as "Notifications: On" in Settings
+  // for someone who had just said "Maybe later" to the permission.
+  const affirmationsArriving = affirmationsEnabled === null ? null : affirmationsEnabled && reminderPermission === 'granted';
   useEffect(() => {
     if (affirmationsEnabled === null || !affirmingPetId || !affirmingPetName) return;
     void syncAffirmations({ enabled: affirmationsEnabled, petId: affirmingPetId, petName: affirmingPetName });
@@ -958,7 +979,20 @@ function VittoApp() {
         setError(t('Could not connect to Supabase.'));
         setAuthReady(true);
       });
-    const { data: listener } = onAuthStateChange((_event, next) => setSession(next));
+    // Whether this run of the app has been signed out. Supabase also says
+    // SIGNED_IN when it restores a saved session at launch, so that alone wiped
+    // the test account on every relaunch, onboarding and all.
+    let signedOutThisRun = false;
+    const { data: listener } = onAuthStateChange((event, next) => {
+      if (!next) signedOutThisRun = true;
+      // A real sign-in of a fresh-start test account, after being signed out
+      // here: the data load below wipes it first (see isFreshStartAccount).
+      if (event === 'SIGNED_IN' && next && signedOutThisRun && isFreshStartAccount(next.user.email)) {
+        freshStartPending.current = next.user.id;
+        signedOutThisRun = false;
+      }
+      setSession(next);
+    });
     // A confirmation email opened on this phone signs straight in (see authLinks).
     const stopAuthLinks = listenForAuthLinks();
     return () => {
@@ -983,6 +1017,21 @@ function VittoApp() {
     profileLoaded.current = false;
 
     void (async () => {
+      if (isSupabaseConfigured && session && freshStartPending.current === session.user.id) {
+        freshStartPending.current = null;
+        try {
+          await remoteRepository.resetTestAccount();
+        } catch (cause) {
+          setError(errorMessage(cause, 'Could not reset the test account.'));
+        }
+        // And this phone's side: its copy, the drafts, and every "seen it".
+        const userKeys = (await AsyncStorage.getAllKeys().catch(() => [] as readonly string[])).filter((key) => key.includes(session.user.id));
+        await AsyncStorage.multiRemove([...userKeys]).catch(() => undefined);
+        await repository.clear();
+        await clearWorkoutDraft();
+        if (cancelled) return;
+      }
+
       if (isSupabaseConfigured && session) {
         const [petResult, eventsResult, profileResult] = await Promise.allSettled([
           remoteRepository.loadPets(),
@@ -2381,8 +2430,13 @@ function VittoApp() {
     }
   };
 
-  const syncSteps = async (): Promise<StepSyncResult> => {
+  const syncSteps = async ({ asked = false }: { asked?: boolean } = {}): Promise<StepSyncResult> => {
     if (!isAppleHealthConnected || !pet) return { status: 'off' };
+    // Someone who left Steps out of what affects their pet (but connected
+    // Apple Health for workouts or meals) is not handed step XP, a "Step day"
+    // and the "First steps" badge behind their back. Only their own tap on
+    // "Sync steps" reads them.
+    if (!asked && !tracksArea(pet.careAreas, 'movement')) return { status: 'off' };
     if (stepSyncInFlight.current) return { status: 'busy' };
     stepSyncInFlight.current = true;
     try {
@@ -2499,7 +2553,7 @@ function VittoApp() {
    * so a 0 points at the setting that is usually why.
    */
   const syncStepsNow = async (): Promise<string> => {
-    const result = await syncSteps();
+    const result = await syncSteps({ asked: true });
     if (result.status === 'busy') return t('Already syncing. Give it a second.');
     if (result.status === 'off') return t('Connect Apple Health first.');
     if (result.status === 'failed') return t("Couldn't read Apple Health: {reason}", { reason: result.message });
@@ -2992,7 +3046,11 @@ function VittoApp() {
     if (!dataReady || !companionUserId || !companionPetId) return;
     let cancelled = false;
     void registerForPush().then(({ status, enabled }) => {
-      if (!cancelled && status === 'ready') setPushEnabled(enabled ?? true);
+      if (cancelled) return;
+      if (status === 'ready') setPushEnabled(enabled ?? true);
+      // Not allowed by iOS (yet): off, and shown as off, so the switch is
+      // there to turn on. Left unset it hid the switch altogether.
+      else if (status === 'denied') setPushEnabled(false);
     });
     return () => { cancelled = true; };
   }, [dataReady, companionUserId, companionPetId]);
@@ -3197,6 +3255,7 @@ function VittoApp() {
               : async () => {
                   const status = await setDevicePush(true);
                   setPushEnabled(status === 'ready');
+                  void reminderPermissionStatus().then(setReminderPermission);
                   return status === 'ready';
                 }
           }
@@ -3404,7 +3463,7 @@ function VittoApp() {
                         onClose: close,
                         onOpenPlus: () => {
                           close();
-                          navigation.navigate('Plus');
+                          navigation.navigate('Plus', { reason: 'photo' });
                         },
                       }),
                     savedMeals,
@@ -3608,7 +3667,7 @@ function VittoApp() {
               profile={profile}
               events={events}
               locked={!canCustomise}
-              onOpenPlus={() => navigation.navigate('Plus')}
+              onOpenPlus={() => navigation.navigate('Plus', { reason: 'lifts' })}
               onClose={() => navigation.goBack()}
             />
           )}
@@ -3658,7 +3717,7 @@ function VittoApp() {
               isPlus={canCustomise}
               notificationsOn={
                 typeof pushEnabled === 'boolean' || canShowIsland() || typeof affirmationsEnabled === 'boolean'
-                  ? pushEnabled === true || (canShowIsland() && islandEnabled === true) || affirmationsEnabled === true
+                  ? pushEnabled === true || (canShowIsland() && islandEnabled === true) || affirmationsArriving === true
                   : null
               }
               onOpenPlus={() => navigation.navigate('Plus')}
@@ -3759,7 +3818,7 @@ function VittoApp() {
                 return problem;
               }}
               canCustomise={canCustomise}
-              onOpenPlus={() => navigation.navigate('Plus')}
+              onOpenPlus={() => navigation.navigate('Plus', { reason: 'personality' })}
               changesLeft={personalityChangesLeft}
               onClose={() => navigation.goBack()}
             />
@@ -3784,6 +3843,7 @@ function VittoApp() {
                 setPushEnabled(next); // optimistic: the control must answer the tap
                 void setDevicePush(next).then((status) => {
                   if (status !== 'ready') setPushEnabled((current) => (current === next ? !next : current));
+                  void reminderPermissionStatus().then(setReminderPermission);
                 });
               }}
               islandEnabled={canShowIsland() ? islandEnabled : null}
@@ -3791,7 +3851,7 @@ function VittoApp() {
                 setIslandEnabled(next);
                 void repository.saveIslandEnabled(next);
               }}
-              affirmationsEnabled={affirmationsEnabled}
+              affirmationsEnabled={affirmationsArriving}
               onAffirmationsEnabledChange={(next) => {
                 setAffirmationsEnabled(next);
                 void saveAffirmationsEnabled(next);
@@ -3898,17 +3958,29 @@ function VittoApp() {
           )}
         </RootStack.Screen>
         <RootStack.Screen name="Plus">
-          {({ navigation }) => (
+          {({ navigation, route }) => (
             <PlusScreen
               isDevAccount={isDev}
+              reason={route.params?.reason}
               onTierChange={(tier) => {
                 // The dev account stays Plus whatever the store says.
                 if (!isDev) setCompanionTier(tier);
               }}
-              // Plus's headline is choosing who the pet is, and a free pet has
-              // only ever had the default voice. Straight there, so the upgrade
-              // is felt at once (back to that page if it is what sent them here).
-              onPurchased={() => navigation.popTo('Personality', { welcome: true })}
+              // Back to what they reached for, now open: the camera, the chat,
+              // their lifts, Today's insights. From Settings (no reason) or a
+              // personality, to choosing who the pet is: a free pet has only
+              // ever had the default voice, so the upgrade is felt at once.
+              onPurchased={() => {
+                const reason = route.params?.reason;
+                if (reason === 'photo') {
+                  navigation.goBack();
+                  navigation.navigate('MealCapture', { mode: 'photo' });
+                } else if (reason === 'chat' || reason === 'lifts' || reason === 'insights') {
+                  navigation.goBack();
+                } else {
+                  navigation.popTo('Personality', { welcome: true });
+                }
+              }}
               onClose={() => navigation.goBack()}
             />
           )}
@@ -3918,7 +3990,7 @@ function VittoApp() {
             <CompanionChatScreen
               pet={livePet}
               life={buildLifeContext({ schedule: trainingSchedule, templates: workoutTemplates, pet: livePet, events, profile, stepGoal })}
-              onOpenPlus={canCustomise ? undefined : () => navigation.navigate('Plus')}
+              onOpenPlus={canCustomise ? undefined : () => navigation.navigate('Plus', { reason: 'chat' })}
               onApplyProposal={applyCompanionProposal}
               onClose={() => {
                 // Opening the conversation is reading it.
@@ -3946,7 +4018,7 @@ function VittoApp() {
           {({ navigation }) => (
             <TodayScreen
               insightsUnlocked={canCustomise}
-              onOpenPlus={() => navigation.navigate('Plus')}
+              onOpenPlus={() => navigation.navigate('Plus', { reason: 'insights' })}
               pet={livePet}
               events={events}
               profile={profile}
@@ -4035,7 +4107,7 @@ function VittoApp() {
                 onClose: () => navigation.goBack(),
                 onOpenPlus: () => {
                   navigation.goBack();
-                  navigation.navigate('Plus');
+                  navigation.navigate('Plus', { reason: 'photo' });
                 },
               })
             )}

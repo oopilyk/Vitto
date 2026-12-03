@@ -747,6 +747,13 @@ export class SupabaseRepository {
     if (error) throw error;
   }
 
+  /** A fresh-start test account back to just-signed-up (see isFreshStartAccount). The server refuses any other account. */
+  async resetTestAccount(): Promise<void> {
+    const client = requireClient();
+    const { error } = await client.rpc('reset_test_account');
+    if (error) throw error;
+  }
+
   async leavePet(petId: string): Promise<void> {
     const client = requireClient();
     const { error } = await client.rpc('leave_pet', { p_pet_id: petId });

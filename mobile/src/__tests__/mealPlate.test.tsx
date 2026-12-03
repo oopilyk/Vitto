@@ -90,4 +90,29 @@ describe('food search builds one plate', () => {
     expect(saved).toHaveLength(1);
     act(() => tree.unmount());
   });
+  it('puts a food with a counted serving on as that serving, with the calories the search row showed', async () => {
+    const saved: MealMetadata[] = [];
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <MealCaptureScreen canScanPhotos={false} onComplete={async (meal) => { saved.push(meal); }} onFeedStart={() => {}} onAnalyzingChange={() => {}} onClose={() => {}} />,
+      );
+    });
+    // "1 medium (118 g) · 105 kcal" used to land on the plate as 100 g, 89 kcal.
+    const banana: FoodSearchResult = { ...food('b', 'Banana', 105, 1), servingDescription: '1 medium (118 g)' };
+    mockSearch.mockResolvedValueOnce([banana]);
+    act(() => tree.root.find((node: any) => node.type === TextInput && node.props.accessibilityLabel === 'Search foods').props.onChangeText('banana'));
+    await act(async () => { await press(tree, withText('Find')).props.onPress(); });
+    act(() => press(tree, (node) => node.props.accessibilityRole === 'checkbox' && node.props.accessibilityLabel === 'Banana').props.onPress());
+
+    const item = tree.root.findAll((node) => node.props.testID === 'plate-item')[0]!;
+    expect(item.findAll((node: any) => node.props.accessibilityLabel === 'Amount of Banana in servings')[0]!.props.value).toBe(1);
+    expect(JSON.stringify(item.findAllByType(Text).map((t: any) => t.props.children))).toContain('1 serving = 1 medium (118 g)');
+    // Grams are still one tap away.
+    expect(item.findAll((node: any) => node.props.accessibilityRole === 'radio' && node.props.accessibilityLabel === 'g').length).toBeGreaterThan(0);
+
+    await act(async () => { await press(tree, withText('Log meal')).props.onPress(); });
+    expect(saved[0]!.analysis?.macros.calories).toBe(105);
+    act(() => tree.unmount());
+  });
 });

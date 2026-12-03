@@ -205,7 +205,7 @@ describe('onboarding', () => {
     expect(cutting.updates.some(([key]) => key === 'goalTargetDate')).toBe(true);
   });
 
-  it('shows the starter plan, then three pages of what Plus gives, then the offer', async () => {
+  it('shows the starter plan, then one page of what Plus gives, then the offer', async () => {
     const { billingService } = jest.requireMock('../services/billingService');
     billingService.purchase.mockResolvedValueOnce({ enabled: true, tier: 'plus', expiresAt: null });
     const tiers: string[] = [];
@@ -214,11 +214,11 @@ describe('onboarding', () => {
     // Answers already on file: straight from the pet to the plan.
     expect(tree.root.findAll((n) => n.props.testID === 'starter-plan').length).toBeGreaterThan(0);
     press(tree, 'Let’s do it!');
+    // One page, all three perks on it (it was three pages, one each).
     expect(has(tree, 'Make Miso truly yours')).toBe(true);
-    press(tree, 'Next');
-    expect(has(tree, 'Snap a photo, get the macros')).toBe(true);
-    press(tree, 'Next');
-    expect(has(tree, 'Talk with Miso anytime')).toBe(true);
+    for (const perk of ['A personality of their own', 'Snap a photo, get the macros', 'Talk more, and be remembered']) {
+      expect(has(tree, perk)).toBe(true);
+    }
     press(tree, 'Next');
     expect(tree.root.findAll((n) => n.props.testID === 'plus-offer').length).toBeGreaterThan(0);
     // Asked for on the Plus pages before: in by now, so no trial promised then taken back.
@@ -241,8 +241,6 @@ describe('onboarding', () => {
     const { tree } = mount({ ...baseProfile, targetWeightKg: 75, motivations: ['pet'] }, { canCustomise: false, paywall: { onTierChange: () => {} } });
     meetPet(tree);
     press(tree, 'Let’s do it!');
-    press(tree, 'Next');
-    press(tree, 'Next');
     press(tree, 'Next');
     press(tree, 'Not now');
     expect(has(tree, 'Day 1')).toBe(true);
@@ -306,7 +304,10 @@ describe('onboarding', () => {
     press(tree, 'Next');
     press(tree, 'Skip');
     check();
-    chooseCareAreas(tree);
+    // Food and Steps, so the step-goal page is walked too (it is skipped without Steps).
+    press(tree, 'Food');
+    press(tree, 'Steps');
+    press(tree, 'Next');
     check();
     for (const tap of ['18-24', 'Male']) {
       check();
@@ -325,6 +326,24 @@ describe('onboarding', () => {
     check();
     press(tree, '10,000 steps');
     check(); // the plan, straight after steps now the motivation page is gone
+  });
+
+  it('asks for no step goal, and plans none, when Steps was left out', () => {
+    const { tree } = mount();
+    meetPet(tree); // Food only
+    for (const tap of ['18-24', 'Male']) press(tree, tap);
+    tapLabel(tree, '5 feet');
+    type(tree, 'Weight in lb', '180');
+    press(tree, 'Next');
+    for (const tap of ['Stay where I am', 'On my feet some', '3 days']) press(tree, tap);
+    press(tree, 'Next'); // what kind of training
+    // Straight to the plan: no "How many steps a day?" in between.
+    expect(has(tree, 'How many steps a day?')).toBe(false);
+    expect(has(tree, 'starter plan')).toBe(true);
+    expect(has(tree, 'Eat about')).toBe(true);
+    // Nor a walking or training goal they never asked for.
+    expect(strings(tree).some((line) => line.startsWith('Walk '))).toBe(false);
+    expect(strings(tree).some((line) => line.startsWith('Train '))).toBe(false);
   });
 
   it('claims a username after your name, and shows why when it cannot', async () => {
@@ -529,5 +548,14 @@ describe('retired onboarding pages', () => {
     const { tree } = mount(baseProfile, { resume });
     expect(has(tree, 'Day 1')).toBe(true);
     act(() => tree.unmount());
+  });
+
+  it('pick up the three old Plus pages on the one that replaced them', () => {
+    for (const stepId of ['plusPersonality', 'plusMeals', 'plusChat']) {
+      const resume = { stepId, answeredAtStart: true, offerPlus: true, hadUsername: true } as never;
+      const { tree } = mount(baseProfile, { resume, canCustomise: false, paywall: { onTierChange: () => {} } });
+      expect(tree.root.findAll((n) => n.props.testID === 'plus-perks').length).toBeGreaterThan(0);
+      act(() => tree.unmount());
+    }
   });
 });

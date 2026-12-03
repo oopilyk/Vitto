@@ -51,7 +51,8 @@ export function KeyboardDoneBar({ nativeID }: { nativeID: string }) {
           style={({ pressed }) => pressed && styles.textPressed}
           testID="keyboard-done"
         >
-          <Text style={styles.doneLabel}>{tx('keyboard button: finished typing', 'Done')}</Text>
+          {/* Sized like iOS's own keyboard toolbars, which barely grow with the text size: uncapped, the largest sizes set "Done" in a bar a third of the screen tall. */}
+          <Text maxFontSizeMultiplier={1.3} style={styles.doneLabel}>{tx('keyboard button: finished typing', 'Done')}</Text>
         </Pressable>
       </View>
     </InputAccessoryView>

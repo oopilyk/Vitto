@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, Switch, Text, View, useWindowDimensions } from 'react-native';
 import { companion as ai } from '@vitto/core';
 import {
   billingService,
@@ -16,9 +16,44 @@ import { FitText } from './FitText';
 import { colors, fonts, text, themedStyles } from '../theme';
 import { formatLocale, petSpeechAvailable, t, tx } from '../i18n';
 
+/**
+ * What opened the paywall: someone reaching for a Plus feature. The page leads
+ * with that feature, because it is the one they wanted a second ago; with no
+ * reason (Settings), it leads with Plus as a whole.
+ */
+export type PlusReason = 'photo' | 'chat' | 'personality' | 'lifts' | 'insights';
+
+const REASON_PITCH: Record<PlusReason, () => { title: string; body: string }> = {
+  photo: () => ({
+    title: t('Log meals with a photo'),
+    body: t('Snap your plate and Vitto works out the calories and macros.'),
+  }),
+  chat: () => ({
+    title: t('Keep the conversation going'),
+    body: t('{plus} messages a day instead of {free}, and your pet remembers what you tell it.', {
+      plus: ai.TIER_LIMITS.plus.messagesPerDay,
+      free: ai.TIER_LIMITS.free.messagesPerDay,
+    }),
+  }),
+  personality: () => ({
+    title: t('Choose who your pet is'),
+    body: t('Pick a personality, or write them a whole character of your own.'),
+  }),
+  lifts: () => ({
+    title: t('Watch your lifts climb'),
+    body: t('Your estimated max for every lift, over time.'),
+  }),
+  insights: () => ({
+    title: t('Let your pet spot the patterns'),
+    body: t('What your logs say about your week, noticed for you.'),
+  }),
+};
+
 interface Props {
   /** The dev account is Plus whatever the store says; the paywall says so instead of selling it. */
   isDevAccount?: boolean;
+  /** The feature that opened it, shown first. */
+  reason?: PlusReason;
   /** Called with the new tier after a purchase, restore or cancel, so the app unlocks at once. */
   onTierChange: (tier: 'free' | 'plus') => void;
   /** The close (X). In onboarding this is "not now". */
@@ -123,7 +158,7 @@ const formatDate = (iso: string) =>
  * charged; the screen says so under the button. The reminder is real: starting
  * a trial schedules it as a local notification.
  */
-export function PlusPaywall({ isDevAccount, onTierChange, onClose, onPurchased, skippable = false }: Props) {
+export function PlusPaywall({ isDevAccount, reason, onTierChange, onClose, onPurchased, skippable = false }: Props) {
   const [status, setStatus] = useState<PlusStatus | null>(null);
   const [plan, setPlan] = useState<PlusPlan>('yearly');
   const [trial, setTrial] = useState(true);
@@ -218,6 +253,13 @@ export function PlusPaywall({ isDevAccount, onTierChange, onClose, onPurchased, 
         <Text style={styles.title}>Vitto Plus</Text>
         <Text style={styles.subtitle}>{t('Everything your pet can be.')}</Text>
       </View>
+
+      {reason && !isPlus ? (
+        <View style={styles.reason} testID={`plus-reason-${reason}`}>
+          <Text style={styles.reasonTitle}>{REASON_PITCH[reason]().title}</Text>
+          <Text style={styles.reasonBody}>{REASON_PITCH[reason]().body}</Text>
+        </View>
+      ) : null}
 
       <PlusComparison />
       <Text style={styles.stillFree}>{t('Logging, workouts and steps stay free.')}</Text>
@@ -387,36 +429,59 @@ export function PlusPaywall({ isDevAccount, onTierChange, onClose, onPurchased, 
  * What Plus adds, Free against Plus, a row a feature. Shared by this paywall
  * and onboarding's offer, so the two never describe Plus differently.
  */
-export function PlusComparison({ compact = false }: { compact?: boolean }) {
+/**
+ * `fill`: the rows share whatever height the table is given (up to
+ * FILL_ROW_MAX each), for a page laid out to fill the screen whatever the
+ * phone: tall rows on a Pro Max, the compact ones on an SE.
+ */
+/** How many rows the full table has; a page short on room can show fewer (`maxRows`). */
+export const PLUS_COMPARISON_ROWS = COMPARISON.length;
+
+export function PlusComparison({ compact = false, fill = false, maxRows }: { compact?: boolean; fill?: boolean; maxRows?: number }) {
+  // The first rows are the ones that sell it (photos, personality, chat,
+  // memory), so a short screen keeps those and drops from the end.
+  const rows = maxRows === undefined ? COMPARISON : COMPARISON.slice(0, Math.max(1, maxRows));
+  // Big text: rows as tall as their feature's lines, not held to FILL_ROW_MAX.
+  const big = useWindowDimensions().fontScale > 1.2;
   return (
-    <View style={styles.table} testID="plus-comparison">
+    <View style={[styles.table, fill && styles.tableFill]} testID="plus-comparison">
       <View style={styles.tableHead}>
         <View style={styles.featureCol} />
-        <Text style={[styles.headCell, styles.freeCol, compact && styles.headCompact]}>{tx('the plan without a subscription', 'Free')}</Text>
+        <Text maxFontSizeMultiplier={TABLE_CELL_SCALE} style={[styles.headCell, styles.freeCol, compact && styles.headCompact]}>{tx('the plan without a subscription', 'Free')}</Text>
         <View style={[styles.plusCol, styles.plusHead, compact && styles.headCompact]}>
-          <Text style={styles.plusHeadLabel}>Plus</Text>
+          <Text maxFontSizeMultiplier={TABLE_CELL_SCALE} style={styles.plusHeadLabel}>Plus</Text>
         </View>
       </View>
-      {COMPARISON.map((row, index) => (
-        <View key={row.feature} style={styles.tableRow}>
+      {rows.map((row, index) => (
+        <View key={row.feature} style={[styles.tableRow, fill && (big ? styles.tableRowFillBig : styles.tableRowFill)]}>
           <View style={[styles.featureCol, compact && styles.featureColCompact, index > 0 && styles.rowRule]}>
-            {/* Wraps rather than ends in "…": a name is never cut short. */}
-            <Text style={[styles.feature, compact && styles.featureCompact]} accessibilityHint={row.detail}>
+            {/* Wraps rather than ends in "…", and shrinks rather than break a word ("Personalit / y" at the largest text sizes). */}
+            <FitText maxFontSizeMultiplier={2} style={[styles.feature, compact && styles.featureCompact]} accessibilityHint={row.detail} lines={3}>
               {row.feature}
-            </Text>
+            </FitText>
           </View>
           <View style={[styles.freeCol, styles.valueCell, index > 0 && styles.rowRule]}>
-            <FitText style={[styles.freeValue, compact && styles.valueCompact]} minScale={0.85}>{row.free}</FitText>
+            <FitText maxFontSizeMultiplier={TABLE_CELL_SCALE} style={[styles.freeValue, compact && styles.valueCompact]} minScale={0.85}>{row.free}</FitText>
           </View>
-          <View style={[styles.plusCol, styles.valueCell, styles.plusCell, index === COMPARISON.length - 1 && styles.plusCellLast]}>
+          <View style={[styles.plusCol, styles.valueCell, styles.plusCell, index === rows.length - 1 && styles.plusCellLast]}>
             {/* Fitted, never broken: "✓ In character" split over two lines in a 67pt cell at 320pt. */}
-            <FitText style={[styles.plusValue, compact && styles.valueCompact]} minScale={0.85}>{`✓ ${row.plus}`}</FitText>
+            <FitText maxFontSizeMultiplier={TABLE_CELL_SCALE} style={[styles.plusValue, compact && styles.valueCompact]} minScale={0.85}>{`✓ ${row.plus}`}</FitText>
           </View>
         </View>
       ))}
     </View>
   );
 }
+
+/**
+ * The Free and Plus columns are narrow and fixed: their headings and values
+ * grow with the phone's text only this far, or "Free" and "Plus" broke in two
+ * ("FR / EE") at the largest sizes. The feature names grow further and wrap.
+ */
+const TABLE_CELL_SCALE = 1.3;
+
+/** The tallest a row grows to in a filling table: past this it reads as gaps, not a list. */
+const FILL_ROW_MAX = 64;
 
 /** Bottom padding that clears the iPhone home indicator. */
 export const PAYWALL_BOTTOM_INSET = Platform.OS === 'ios' ? 24 : 12;
@@ -460,6 +525,10 @@ const styles = themedStyles(() => ({
   },
   title: { ...text.display, fontSize: 34, textAlign: 'center' },
   subtitle: { ...text.body, fontSize: 17, color: colors.muted, textAlign: 'center', marginTop: 2 },
+  // What they reached for, first: a card the eye lands on before the table.
+  reason: { marginTop: 16, padding: 16, borderRadius: 16, backgroundColor: colors.selectedFill, gap: 4 },
+  reasonTitle: { ...text.body, fontWeight: '600', fontSize: 19, color: colors.ink, textAlign: 'center' },
+  reasonBody: { ...text.body, fontSize: 15, color: colors.inkSoft, textAlign: 'center' },
 
   table: {
     backgroundColor: colors.card,
@@ -498,6 +567,9 @@ const styles = themedStyles(() => ({
     color: colors.mintDeep,
   },
   tableRow: { flexDirection: 'row', alignItems: 'stretch' },
+  tableFill: { flexGrow: 1 },
+  tableRowFill: { flexGrow: 1, maxHeight: FILL_ROW_MAX },
+  tableRowFillBig: { flexGrow: 1 },
   rowRule: { borderTopWidth: 1, borderTopColor: colors.hairline },
   // The feature column is the one that may wrap; the value columns hold a word or two each.
   featureCol: { flex: 1.6, paddingVertical: 9, paddingLeft: 14, paddingRight: 6, justifyContent: 'center' },

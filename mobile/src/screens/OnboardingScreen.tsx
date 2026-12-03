@@ -14,13 +14,13 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type LayoutChangeEvent,
   type StyleProp,
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { useFonts, Rubik_400Regular, Rubik_500Medium, Rubik_600SemiBold, Rubik_700Bold } from '@expo-google-fonts/rubik';
 import {
   measurementSystemOf,
   type MeasurementSystem,
@@ -61,7 +61,7 @@ import {
 } from '@vitto/core';
 import { companion as ai } from '@vitto/core';
 import { FitText } from '../components/FitText';
-import { PlusComparison } from '../components/PlusPaywall';
+import { PLUS_COMPARISON_ROWS, PlusComparison } from '../components/PlusPaywall';
 import { PetAvatar } from '../components/PetAvatar';
 import { PET_SHEETS, sheetByBreed, portraitFrame } from '../components/petSprites';
 import { SpriteFrame } from '../components/SpriteFrame';
@@ -78,8 +78,10 @@ import {
 import type { OnboardingProgress } from '../services/onboardingDraft';
 import { scheduleTrialReminder } from '../services/pushService';
 import { colors, getColorScheme, themedStyles, fonts } from '../theme';
-import { ONB_FONT as FONT, OnbButton as FButton, OnbInput as FInput, onboardingPalette as palette } from '../components/onboardingKit';
+import { ONB_FONT as FONT, ONB_TEXT_SCALE, ONB_TITLE_SCALE, OnbButton as FButton, OnbInput as FInput, onboardingPalette as palette } from '../components/onboardingKit';
 import { formatLocale, isCjk, t, tn, tRich, tx } from '../i18n';
+import { initialWindowMetrics } from 'react-native-safe-area-context';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 
 interface Props {
   name: string;
@@ -136,8 +138,6 @@ interface Props {
 
 /** The longest code with its dash, 'ABCD-EFGH'. */
 
-/** The meal in the Plus photo-log pitch: a real plate, with real macros on its chips. */
-const PLUS_MEAL_PHOTO = require('../../assets/onboarding/plus-meal.jpg');
 const INVITE_INPUT_MAX_LENGTH = INVITE_CODE_LENGTH + 1;
 const LB_PER_KG = 2.20462;
 
@@ -252,9 +252,7 @@ type StepId =
   | 'trainingTypes'
   | 'steps'
   | 'plan'
-  | 'plusPersonality'
-  | 'plusMeals'
-  | 'plusChat'
+  | 'plusPerks'
   | 'plusOffer'
   | 'personality'
   | 'notifications'
@@ -285,12 +283,11 @@ const FULL_SEQUENCE: StepId[] = [
   'trainingDays',
   'trainingTypes',
   'steps',
-  // What it adds up to, and then the offer, while the plan is fresh: three
-  // pages of what Plus gives, then the offer itself.
+  // What it adds up to, and then the offer, while the plan is fresh: one
+  // page of what Plus gives, then the offer itself. (It was three pages, one
+  // a perk: testers counted them as the onboarding dragging on.)
   'plan',
-  'plusPersonality',
-  'plusMeals',
-  'plusChat',
+  'plusPerks',
   'plusOffer',
   'personality',
   'notifications',
@@ -314,6 +311,11 @@ const resumeAt = (saved: string, ageKnown: boolean): StepId => {
       return ageKnown ? 'sex' : 'age';
     case 'commit':
       return 'dayOne';
+    // The three Plus pages, now one.
+    case 'plusPersonality':
+    case 'plusMeals':
+    case 'plusChat':
+      return 'plusPerks';
     default:
       return saved as StepId;
   }
@@ -364,7 +366,7 @@ const HEALTH_FEEDS = [
 const BARE = new Set<StepId>(['welcome', 'plusOffer', 'dayOne']);
 
 /** The Plus pages, shown together or not at all. */
-const PLUS_STEPS = new Set<StepId>(['plusPersonality', 'plusMeals', 'plusChat', 'plusOffer']);
+const PLUS_STEPS = new Set<StepId>(['plusPerks', 'plusOffer']);
 
 /** A haptic that never gets in the way: skipped on web, and silent wherever it is unavailable. */
 const buzz = (fire: () => Promise<unknown> | undefined) => {
@@ -385,11 +387,36 @@ const cheer = () => buzz(() => Haptics.notificationAsync?.(Haptics.NotificationF
 
 /** The smallest pet worth showing; with less room than this the pet steps aside. */
 const MIN_PET = 72;
+/** The page height (between header and footer) above which the pet grows with the screen. */
+const TALL_AREA_FROM = 560;
 /** An answer button shrinks to this on a long list in a small space, and no further. */
 const MIN_CHOICE = 46;
 /** A choice with one line of detail: 23pt label, 19pt detail, 8pt padding each side, the border. */
 const DETAILED_CHOICE = 62;
 const CHOICE_GAP = 10;
+/**
+ * Text in the small fixed-size pills (feet, inches, training chips), six to a
+ * row on a phone: they grow with the phone's text only this far, or "10″" ran
+ * past its pill's edge.
+ */
+const PILL_SCALE = 1.35;
+/**
+ * The Plus offer's footer (price, monthly option, the renewal terms) and its
+ * "Not now": pinned under the page, they grow only this far. At 2x they took
+ * all but two lines of an SE, leaving the trial's title cut off and the
+ * Free/Plus table out of sight above them.
+ */
+const OFFER_FOOTER_SCALE = 1.35;
+
+/**
+ * Whether the phone's text is set big enough that answers can no longer be
+ * squeezed to fit the page. Past it they take the height their words need and
+ * the page scrolls (see `choiceBigText`): squeezed, the largest sizes ran the
+ * words over the answer's border or cut them off with "…".
+ */
+const bigText = (fontScale: number) => fontScale > 1.2;
+/** Where iOS's accessibility text sizes begin (its "AX1" is about 1.65x). */
+const ACCESSIBILITY_TEXT = 1.6;
 
 /**
  * Onboarding, the way the best pet apps do it: one small thing per screen,
@@ -397,10 +424,12 @@ const CHOICE_GAP = 10;
  * taps that answer and move on by themselves, and a little haptic for every
  * choice. Nothing is chosen for you: every answer waits for your tap.
  *
- * Nothing scrolls. Each page is laid out in the space it actually has (which
- * the keyboard shrinks): answers shrink towards MIN_CHOICE, long lists sit in
- * two columns, and the pet takes whatever room is left, stepping aside if
- * there is not enough of it.
+ * Nothing scrolls at everyday text sizes. Each page is laid out in the space
+ * it actually has (which the keyboard shrinks): answers shrink towards
+ * MIN_CHOICE, long lists sit in two columns, and the pet takes whatever room
+ * is left, stepping aside if there is not enough of it. With the phone's text
+ * set big (see `bigText`), answers keep their full height and a page that
+ * runs long scrolls.
  */
 export function OnboardingScreen({
   name,
@@ -430,8 +459,6 @@ export function OnboardingScreen({
   resume,
   onProgress,
 }: Props) {
-  useFonts({ Rubik_400Regular, Rubik_500Medium, Rubik_600SemiBold, Rubik_700Bold });
-
   // Decided once: answers persist as they are given, so a returning user skips
   // the questions, and buying Plus mid-flow must not reshuffle the steps behind them.
   // A resumed visit keeps the first visit's decisions, so the step it stopped
@@ -459,9 +486,16 @@ export function OnboardingScreen({
   const [body, setBody] = useState(saved?.body ?? { feet: '', inches: '', cm: '', weight: '' });
   const [goalText, setGoalText] = useState(saved?.goalText ?? '');
 
+  /** What should affect the pet. Nothing preselected; carried on the profile until the pet is adopted. */
+  const [careAreas, setCareAreas] = useState<CareArea[]>(saved?.careAreas ?? []);
+  /** Whether they chose this area (nothing chosen yet counts as all of them, as it does for the pet). */
+  const cares = (area: CareArea) => careAreas.length === 0 || careAreas.includes(area);
+
   const sequenceFor = (goal: typeof goalChoice) =>
     FULL_SEQUENCE.filter((step) => {
       if (answeredAtStart && QUESTION_STEPS.has(step)) return false;
+      // No step goal asked of someone who has just left Steps out.
+      if (step === 'steps') return cares('movement');
       if (step === 'target') return goal !== 'maintain';
       if (PLUS_STEPS.has(step)) return offerPlus;
       // After the offer, so buying Plus there opens it up.
@@ -499,6 +533,33 @@ export function OnboardingScreen({
   // The room the page has (the keyboard takes its share), measured, so every
   // page can be laid out to fit it instead of scrolling.
   const [area, setArea] = useState({ width: 0, height: 0 });
+  /**
+   * The Plus offer's table, trimmed to fit: null shows every row. On a short
+   * phone (an SE) the full table pushed the trial timeline under the price;
+   * the page measures how far it runs over and drops rows from the end until
+   * it fits, on every iPhone, at any text size.
+   */
+  const [offerRows, setOfferRows] = useState<number | null>(null);
+  const offerViewport = useRef(0);
+  const offerTableHeight = useRef(0);
+  const offerContentHeight = useRef(0);
+  // Each page opens at its top. A page long enough to scroll (big text, the
+  // keyboard) left the next one scrolled as far, its question out of sight.
+  const pageScroll = useRef<ScrollView>(null);
+  useEffect(() => pageScroll.current?.scrollTo({ y: 0, animated: false }), [stepId]);
+  useEffect(() => setOfferRows(null), [area.height]);
+  // Run from each measurement as it lands (they come in either order).
+  const fitOffer = () => {
+    if (offerViewport.current <= 0 || offerTableHeight.current <= 0 || offerContentHeight.current <= 0) return;
+    const over = offerContentHeight.current - offerViewport.current;
+    if (over <= 1) return;
+    const shown = offerRows ?? PLUS_COMPARISON_ROWS;
+    // The heading row counts too: rows share the table's height about evenly.
+    const perRow = offerTableHeight.current / (shown + 1);
+    // Never fewer than three: past that it scrolls (huge text sizes), as before.
+    const next = Math.max(3, shown - Math.ceil(over / perRow));
+    if (next < shown) setOfferRows(next);
+  };
   const onAreaLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setArea((current) => (Math.abs(current.width - width) < 1 && Math.abs(current.height - height) < 1 ? current : { width, height }));
@@ -618,9 +679,19 @@ export function OnboardingScreen({
    * `wanted`. Zero, and the pet steps aside, when that is less than MIN_PET.
    * Before the first measurement, the wanted size.
    */
+  const { fontScale } = useWindowDimensions();
   const petRoom = (wanted: number, reserved: number) => {
     if (area.height === 0) return wanted;
-    const room = Math.floor(Math.min(wanted, area.height - reserved - 16));
+    // Each page's size is right for an everyday phone; a tall one (a Pro Max)
+    // gets a bigger pet rather than a band of empty screen. Still never more
+    // than the page has left, so a short phone is just as it was.
+    const tall = Math.min(1.5, Math.max(1, area.height / TALL_AREA_FROM));
+    // `reserved` is counted at the standard text size. With the phone's text
+    // set bigger, the words and answers take more of the page, so the pet gets
+    // less of it (and steps aside sooner) rather than pushing them off screen.
+    // Not all of a page is type, hence not the full multiple.
+    const textGrowth = 1 + (Math.min(Math.max(fontScale, 1), ONB_TEXT_SCALE) - 1) * 0.6;
+    const room = Math.floor(Math.min(wanted * tall, area.height - reserved * textGrowth - 16));
     return room >= MIN_PET ? room : 0;
   };
 
@@ -763,9 +834,6 @@ export function OnboardingScreen({
     }
   };
 
-  /** What should affect the pet. Nothing preselected; carried on the profile until the pet is adopted. */
-  const [careAreas, setCareAreas] = useState<CareArea[]>(saved?.careAreas ?? []);
-
   // Where they are, handed up as it changes, so closing the app is not starting over.
   useEffect(() => {
     if (!onProgress) return;
@@ -847,7 +915,9 @@ export function OnboardingScreen({
   /** The pet you chose at `size` (nothing at 0), tappable for a hop and a little buzz, with what they have to say above. */
   const pet = (size: number, bubble?: string, partying = false) => (
     <View style={styles.petArea}>
-      {bubble ? <Bubble>{bubble}</Bubble> : null}
+      {/* With no room for the pet, its words still show (they are often the
+          question), but with no tail pointing at a pet that is not there. */}
+      {bubble ? <Bubble tail={size > 0}>{bubble}</Bubble> : null}
       {size > 0 ? (
         <Pressable
           style={styles.petPress}
@@ -899,14 +969,14 @@ export function OnboardingScreen({
     // at the top over a band of empty screen. A long one still shrinks to fit.
     return (
       <View style={[styles.fill, styles.questionPage]}>
-        <Text style={styles.eyebrow}>{eyebrow}</Text>
+        <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.eyebrow}>{eyebrow}</Text>
         {pet(size)}
         {/* Two lines at most, as `header` reserves: a long pet name shrinks the question a little rather than adding a line the answers lose. */}
-        <FitText style={[styles.question, short && styles.questionShort]} lines={2} minScale={0.7}>
+        <FitText maxFontSizeMultiplier={ONB_TITLE_SCALE} style={[styles.question, short && styles.questionShort]} lines={2} minScale={0.7}>
           {title}
         </FitText>
-        {sub && !short ? <Text style={styles.sub}>{sub}</Text> : null}
-        <View style={styles.questionChoices}>{answers}</View>
+        {sub && !short ? <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.sub}>{sub}</Text> : null}
+        <View style={[styles.questionChoices, bigText(fontScale) && styles.choicesBigText]}>{answers}</View>
       </View>
     );
   };
@@ -946,7 +1016,7 @@ export function OnboardingScreen({
   const personalities = petPersonalityOptionsFor(profile.age);
   const preview = picked.personality && personality !== 'custom' ? PERSONALITY_PREVIEW[personality] : undefined;
   /** The yearly price, set strong inside the offer's price line. */
-  const yearlyPrice = <Text style={styles.offerPriceStrong}>{t('{price} per year', { price: yearly.price })}</Text>;
+  const yearlyPrice = <Text maxFontSizeMultiplier={OFFER_FOOTER_SCALE} style={styles.offerPriceStrong}>{t('{price} per year', { price: yearly.price })}</Text>;
 
   // Pet tiles: five across, square, from the measured width.
   // `area` is measured outside its 20pt side padding, and the page caps at MAX_WIDTH.
@@ -958,7 +1028,7 @@ export function OnboardingScreen({
       {!BARE.has(stepId) ? (
         <View style={styles.header}>
           <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={back} hitSlop={12} style={styles.backButton}>
-            <Text style={styles.backMark}>‹</Text>
+            <Text maxFontSizeMultiplier={1} style={styles.backMark}>‹</Text>
           </Pressable>
           <View style={styles.progressTrack} accessibilityLabel={t('Step {step} of {total}', { step: index + 1, total: sequence.length })}>
             <View style={[styles.progressFill, { width: `${progress * 100}%` }]}>
@@ -970,7 +1040,7 @@ export function OnboardingScreen({
       ) : stepId === 'welcome' && onSignOut ? (
         <View style={[styles.header, styles.headerEnd]}>
           <Pressable accessibilityRole="button" onPress={onSignOut} hitSlop={8}>
-            <Text style={styles.link}>{t('Log out')}</Text>
+            <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.link}>{t('Log out')}</Text>
           </Pressable>
         </View>
       ) : (
@@ -983,16 +1053,25 @@ export function OnboardingScreen({
             whole screen was cut off (the area clips) rather than reachable. */}
         <ScrollView
           testID="onboarding-page-scroll"
+          ref={pageScroll}
           style={styles.fill}
           contentContainerStyle={styles.pageScroll}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
-          // Pages are laid out to fit; only the keyboard can take enough room
-          // to need a scroll, so only then can it. The Plus offer is the
-          // exception: its Free/Plus table and the trial's timeline run past
-          // the screen, above the price pinned under them.
-          scrollEnabled={keyboardUp || stepId === 'plusOffer'}
-          showsVerticalScrollIndicator={stepId === 'plusOffer'}
+          // Pages are laid out to fit, and one that fits does not move (no
+          // bounce). One that does not, with the keyboard up, at the largest
+          // text sizes, or the Plus offer's table and timeline, scrolls, rather
+          // than leaving the answers and the pets out of reach below the screen.
+          scrollEnabled
+          onLayout={(event) => {
+            offerViewport.current = event.nativeEvent.layout.height;
+            if (stepId === 'plusOffer') fitOffer();
+          }}
+          onContentSizeChange={(_, height) => {
+            offerContentHeight.current = height;
+            if (stepId === 'plusOffer') fitOffer();
+          }}
+          showsVerticalScrollIndicator={stepId === 'plusOffer' || fontScale > 1.5}
           alwaysBounceVertical={false}
         >
         <Animated.View style={[styles.page, stepId === 'plusOffer' && styles.grows, { opacity: enter, transform: [{ translateX }] }]}>
@@ -1008,12 +1087,12 @@ export function OnboardingScreen({
                   ) : null;
                 })}
               </View>
-              <Text style={styles.title}>{t('A companion that grows with you.')}</Text>
-              <Text style={styles.sub}>{t('Every workout, meal and step keeps them going. Let’s meet yours!')}</Text>
+              <Text maxFontSizeMultiplier={ONB_TITLE_SCALE} style={styles.title}>{t('A companion that grows with you.')}</Text>
+              <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.sub}>{t('Every workout, meal and step keeps them going. Let’s meet yours!')}</Text>
               {onRedeemInvite ? (
                 showJoin ? (
                   <View style={styles.join}>
-                    <Text style={styles.fieldLabel}>{t('Invite code from your care partner')}</Text>
+                    <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.fieldLabel}>{t('Invite code from your care partner')}</Text>
                     <FInput
                       value={joinCode}
                       onChangeText={(value) => {
@@ -1035,7 +1114,7 @@ export function OnboardingScreen({
                   </View>
                 ) : (
                   <Pressable accessibilityRole="button" onPress={() => setShowJoin(true)} style={styles.linkRow}>
-                    <Text style={styles.link}>{t('Have an invite code? Join a partner’s pet')}</Text>
+                    <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.link}>{t('Have an invite code? Join a partner’s pet')}</Text>
                   </Pressable>
                 )
               ) : null}
@@ -1044,17 +1123,17 @@ export function OnboardingScreen({
 
           {stepId === 'choosePet' ? (
             <View style={styles.fill}>
-              <Text style={styles.title}>{t('Choose your companion!')}</Text>
-              {!short ? <Text style={styles.sub}>{t('Pick the one that feels right.')}</Text> : null}
+              <Text maxFontSizeMultiplier={ONB_TITLE_SCALE} style={styles.title}>{t('Choose your companion!')}</Text>
+              {!short ? <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.sub}>{t('Pick the one that feels right.')}</Text> : null}
               <View style={[styles.fill, styles.centred]}>
                 {picked.choosePet ? (
                   <>
                     {pet(petRoom(170, (short ? 50 : 80) + tile * 2 + 8 + 50), undefined, true)}
-                    <Text style={styles.chosenName}>{t('The {breed}', { breed: animal })}</Text>
+                    <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.chosenName}>{t('The {breed}', { breed: animal })}</Text>
                   </>
                 ) : (
                   <View style={styles.mystery}>
-                    <Text style={styles.mysteryMark}>?</Text>
+                    <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.mysteryMark}>?</Text>
                   </View>
                 )}
               </View>
@@ -1152,7 +1231,7 @@ export function OnboardingScreen({
                 returnKeyType="done"
                 accessibilityLabel={t('Your username')}
               />
-              <Text style={styles.hint}>
+              <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.hint}>
                 {handle && usernameError(handle) ? usernameError(handle) : t('Letters, numbers and underscores. Friends see this, not your name.')}
               </Text>
             </View>
@@ -1212,7 +1291,7 @@ export function OnboardingScreen({
                     }
                     style={styles.linkRow}
                   >
-                    <Text style={styles.linkLarge}>{t('Prefer not to answer')}</Text>
+                    <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.linkLarge}>{t('Prefer not to answer')}</Text>
                   </Pressable>
                 </>,
               )
@@ -1246,7 +1325,7 @@ export function OnboardingScreen({
                           }}
                           style={[styles.toggleOption, on && styles.toggleOptionOn]}
                         >
-                          <Text style={[styles.toggleLabel, on && styles.toggleLabelOn]}>
+                          <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={[styles.toggleLabel, on && styles.toggleLabelOn]}>
                             {system === 'imperial' ? 'lb · ft' : 'kg · cm'}
                           </Text>
                         </Pressable>
@@ -1265,7 +1344,7 @@ export function OnboardingScreen({
                     // Feet and inches by tapping: two short lists beat two
                     // number boxes whose units only lived in their placeholders.
                     <View style={styles.heightPick}>
-                      <Text style={styles.heightLabel}>{t('Height')}</Text>
+                      <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.heightLabel}>{t('Height')}</Text>
                       <View style={styles.toggle}>
                         {[3, 4, 5, 6, 7].map((feet) => {
                           const on = body.feet === String(feet);
@@ -1281,7 +1360,7 @@ export function OnboardingScreen({
                               }}
                               style={[styles.toggleOption, on && styles.toggleOptionOn]}
                             >
-                              <Text style={[styles.toggleLabel, on && styles.toggleLabelOn]}>{`${feet} ft`}</Text>
+                              <Text maxFontSizeMultiplier={PILL_SCALE} style={[styles.toggleLabel, on && styles.toggleLabelOn]}>{`${feet} ft`}</Text>
                             </Pressable>
                           );
                         })}
@@ -1301,7 +1380,7 @@ export function OnboardingScreen({
                               }}
                               style={[styles.inchOption, on && styles.toggleOptionOn]}
                             >
-                              <Text style={[styles.toggleLabel, on && styles.toggleLabelOn]}>{`${inches}″`}</Text>
+                              <Text maxFontSizeMultiplier={PILL_SCALE} style={[styles.toggleLabel, on && styles.toggleLabelOn]}>{`${inches}″`}</Text>
                             </Pressable>
                           );
                         })}
@@ -1310,7 +1389,7 @@ export function OnboardingScreen({
                   )}
                   {/* Labelled above, with an example inside, so it reads as a box to
                       type in rather than a button like the choices around it. */}
-                  <Text style={styles.heightLabel}>{t('Weight ({unit})', { unit: profile.weightUnit })}</Text>
+                  <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.heightLabel}>{t('Weight ({unit})', { unit: profile.weightUnit })}</Text>
                   <FInput
                     keyboardType="decimal-pad"
                     value={body.weight}
@@ -1375,11 +1454,11 @@ export function OnboardingScreen({
                     placeholder={t('Goal weight ({unit})', { unit: profile.weightUnit })}
                     accessibilityLabel={t('Goal weight in {unit}', { unit: profile.weightUnit })}
                   />
-                  <Text style={styles.fieldLabel}>
+                  <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.fieldLabel}>
                     {t('By when?')}
                     {/* Next waits for a month too; say so once the weight is in. */}
                     {goalNumber !== undefined && !(picked.target && profile.goalTargetDate) ? (
-                      <Text style={styles.fieldHint}>{`  ${t('Pick a month to go on.')}`}</Text>
+                      <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.fieldHint}>{`  ${t('Pick a month to go on.')}`}</Text>
                     ) : null}
                   </Text>
                   {/* The one sideways list: fifteen months in a row, swiped, never the page. */}
@@ -1402,7 +1481,11 @@ export function OnboardingScreen({
                           onPress={() => setGoalDate(month.value)}
                           style={[styles.chip, on && styles.chipOn]}
                         >
-                          <Text style={[styles.chipLabel, on && styles.chipLabelOn]}>{month.label}</Text>
+                          {/* Keyed on the pick, so iOS measures the label again when it
+                              is picked: it kept the old width and clipped "Jan 2027". */}
+                          <Text maxFontSizeMultiplier={PILL_SCALE} key={on ? 'on' : 'off'} numberOfLines={1} style={[styles.chipLabel, on && styles.chipLabelOn]}>
+                            {month.label}
+                          </Text>
                         </Pressable>
                       );
                     })}
@@ -1547,16 +1630,23 @@ export function OnboardingScreen({
                   ))}
                 </View>
                 {/* A 40-character name shrinks onto two lines rather than taking a third from the plan. */}
-                <FitText style={styles.planTitle} lines={2} minScale={0.7}>
+                <FitText maxFontSizeMultiplier={ONB_TITLE_SCALE} style={styles.planTitle} lines={2} minScale={0.7}>
                   {you ? t('{name}’s starter plan', { name: you }) : t('Your starter plan')}
                 </FitText>
-                <Text style={styles.planSub}>{t('Try these easy goals with {pet}!', { pet: petName })}</Text>
-                <PlanRow text={t('Eat about {calories} kcal a day', { calories: targets.calories.toLocaleString(formatLocale()) })} />
-                <PlanRow text={t('Get {grams}g of protein', { grams: targets.proteinGrams })} />
-                <PlanRow text={t('Walk {steps} steps', { steps: stepGoal.toLocaleString(formatLocale()) })} />
-                <PlanRow
-                  text={profile.trainingDaysPerWeek > 0 ? tn(profile.trainingDaysPerWeek, 'Train {count} day a week', 'Train {count} days a week') : t('Try one workout this week')}
-                />
+                <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.planSub}>{t('Try these easy goals with {pet}!', { pet: petName })}</Text>
+                {/* Only what they asked their pet to care about: no step goal in the plan of someone who left Steps out. */}
+                {cares('nutrition') ? (
+                  <>
+                    <PlanRow text={t('Eat about {calories} kcal a day', { calories: targets.calories.toLocaleString(formatLocale()) })} />
+                    <PlanRow text={t('Get {grams}g of protein', { grams: targets.proteinGrams })} />
+                  </>
+                ) : null}
+                {cares('movement') ? <PlanRow text={t('Walk {steps} steps', { steps: stepGoal.toLocaleString(formatLocale()) })} /> : null}
+                {cares('training') ? (
+                  <PlanRow
+                    text={profile.trainingDaysPerWeek > 0 ? tn(profile.trainingDaysPerWeek, 'Train {count} day a week', 'Train {count} days a week') : t('Try one workout this week')}
+                  />
+                ) : null}
                 {goalChoice !== 'maintain' && profile.goal !== 'maintain' && profile.targetWeightKg !== undefined ? (
                   <PlanRow
                     text={t('Reach {weight} {unit} by {month}', { weight: toDisplayWeight(profile.targetWeightKg), unit: profile.weightUnit, month: formatMonth(profile.goalTargetDate) })}
@@ -1567,91 +1657,38 @@ export function OnboardingScreen({
                 )}
               </View>
               {/* The numbers are a starting point, not a contract. */}
-              <Text style={styles.planNote} testID="plan-change-anytime">
+              <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.planNote} testID="plan-change-anytime">
                 {t('Estimates, not medical advice. Change them anytime in Settings.')}
               </Text>
             </View>
           ) : null}
 
-          {stepId === 'plusPersonality' ? (
+          {stepId === 'plusPerks' ? (
             <View style={[styles.fill, styles.centred]}>
-              <Text style={styles.plusKicker}>Vitto Plus</Text>
+              <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.plusKicker}>Vitto Plus</Text>
               {/* Titles with the pet's name stay on two lines (the page is laid out for that) by shrinking for a long name. */}
-              <FitText style={styles.title} lines={2} minScale={0.7}>{t('Make {pet} truly yours', { pet: petName })}</FitText>
-              <View style={styles.perkStage}>
-                <View style={[styles.voice, styles.voiceLeft]}>
-                  <Text style={styles.voiceTag}>{t('Sweet')}</Text>
-                  <Text style={styles.voiceLine}>{t('You came back! I saved you a spot.')}</Text>
-                </View>
-                <View style={[styles.voice, styles.voiceRight]}>
-                  <Text style={styles.voiceTag}>{t('Savage')}</Text>
-                  <Text style={styles.voiceLine}>{t('Oh, you’re up. Groundbreaking.')}</Text>
-                </View>
-              </View>
-              {pet(petRoom(120, 80 + 150 + 70 + 90))}
-              {!short ? <Text style={styles.sub}>{t('Pick a personality, or write them a whole character of your own.')}</Text> : null}
-              <PerkCompare free={t('One easygoing voice')} plus={t('Every personality, and your own')} />
-            </View>
-          ) : null}
-
-          {stepId === 'plusMeals' ? (
-            <View style={[styles.fill, styles.centred]}>
-              <Text style={styles.plusKicker}>Vitto Plus</Text>
-              <Text style={styles.title}>{t('Snap a photo, get the macros')}</Text>
-              <View style={styles.mealCard}>
-                {/* A real plate in the viewfinder, and what the photo log would
-                    make of it: eggs scrambled with chorizo, home fries, salsa. */}
-                <View style={styles.viewfinder}>
-                  <Image
-                    source={PLUS_MEAL_PHOTO}
-                    style={styles.mealPhoto}
-                    resizeMode="cover"
-                    accessibilityLabel={t('A plate of scrambled eggs with chorizo, home fries and salsa')}
-                  />
-                  {(['tl', 'tr', 'bl', 'br'] as const).map((corner) => (
-                    <View key={corner} style={[styles.corner, styles[`corner_${corner}`]]} />
-                  ))}
-                </View>
-                <View style={styles.mealChips}>
-                  {['840 kcal', t('{grams}g protein', { grams: 33 }), t('{grams}g carbs', { grams: 50 }), t('{grams}g fat', { grams: 56 })].map((chip) => (
-                    <View key={chip} style={styles.mealChip}>
-                      <Text style={styles.mealChipLabel}>{chip}</Text>
+              <FitText maxFontSizeMultiplier={ONB_TITLE_SCALE} style={styles.title} lines={2} minScale={0.7}>{t('Make {pet} truly yours', { pet: petName })}</FitText>
+              {pet(petRoom(110, 80 + 300 + 90))}
+              <View style={styles.perkList} testID="plus-perks">
+                {[
+                  { title: t('A personality of their own'), body: t('Sweet, savage, or a character you write.') },
+                  { title: t('Snap a photo, get the macros'), body: t('Point your camera at a meal and Vitto counts it.') },
+                  {
+                    title: t('Talk more, and be remembered'),
+                    body: t('{count} messages a day, and {pet} remembers your week.', { count: ai.TIER_LIMITS.plus.messagesPerDay, pet: petName }),
+                  },
+                ].map((perk) => (
+                  <View key={perk.title} style={styles.perkRow}>
+                    <View style={styles.perkTick}>
+                      <Text maxFontSizeMultiplier={1} style={styles.perkTickMark}>✓</Text>
                     </View>
-                  ))}
-                </View>
+                    <View style={styles.perkText}>
+                      <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.perkTitle}>{perk.title}</Text>
+                      <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.perkBody}>{perk.body}</Text>
+                    </View>
+                  </View>
+                ))}
               </View>
-              {pet(petRoom(100, 80 + 230 + 70 + 90))}
-              {!short ? (
-                <Text
-                  style={styles.sub}
-                >{t('Point your camera at a meal and Vitto works out the calories and macros, then feeds {pet}.', { pet: petName })}</Text>
-              ) : null}
-              <PerkCompare free={t('Search and log by hand')} plus={t('Photo meal tracking')} />
-            </View>
-          ) : null}
-
-          {stepId === 'plusChat' ? (
-            <View style={[styles.fill, styles.centred]}>
-              <Text style={styles.plusKicker}>Vitto Plus</Text>
-              <FitText style={styles.title} lines={2} minScale={0.7}>{t('Talk with {pet} anytime', { pet: petName })}</FitText>
-              <View style={styles.chat}>
-                <View style={[styles.chatBubble, styles.chatMine]}>
-                  <Text style={[styles.chatText, styles.chatTextMine]}>{t('Hit a new bench PR today!')}</Text>
-                </View>
-                <View style={[styles.chatBubble, styles.chatTheirs]}>
-                  <Text style={styles.chatText}>{t('No way! I KNEW you had it in you. What’s next, the squat?')}</Text>
-                </View>
-              </View>
-              {pet(petRoom(110, 80 + 140 + 70 + 90))}
-              {!short ? (
-                <Text
-                  style={styles.sub}
-                >{t('A more in-character {pet} who remembers your week and checks in on you more.', { pet: petName })}</Text>
-              ) : null}
-              <PerkCompare
-                free={tn(ai.TIER_LIMITS.free.messagesPerDay, '{count} message a day', '{count} messages a day')}
-                plus={t('Many more, and remembers you')}
-              />
             </View>
           ) : null}
 
@@ -1660,23 +1697,38 @@ export function OnboardingScreen({
               {/* The page has no header (it is BARE), so its own way back, as every other step has. */}
               <View style={styles.offerBar}>
                 <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={back} hitSlop={12} style={styles.backButton}>
-                  <Text style={styles.backMark}>‹</Text>
+                  <Text maxFontSizeMultiplier={1} style={styles.backMark}>‹</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => goNext('plusOffer')} hitSlop={10}>
-                  <Text style={styles.link}>{t('Not now')}</Text>
+                {/* Plain to see: small and grey, testers took the offer for a wall with no way past. */}
+                <Pressable accessibilityRole="button" onPress={() => goNext('plusOffer')} hitSlop={12} style={styles.notNow} testID="plus-not-now">
+                  <Text maxFontSizeMultiplier={OFFER_FOOTER_SCALE} style={styles.notNowLabel}>{t('Not now')}</Text>
                 </Pressable>
               </View>
               {plusLoading ? (
                 <ActivityIndicator color={F.green} style={styles.offerLoading} testID="plus-offer-loading" />
               ) : (
               <>
-              <Text style={styles.offerReady}>{trialDays !== null ? t('Your free trial is ready') : t('Everything your pet can be')}</Text>
-              <Text style={[styles.title, short && styles.titleShort]}>
+              <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.offerReady}>{trialDays !== null ? t('Your free trial is ready') : t('Everything your pet can be')}</Text>
+              <Text maxFontSizeMultiplier={ONB_TITLE_SCALE} style={[styles.title, short && styles.titleShort]}>
                 {trialDays !== null ? t('Start your {days}-day free trial', { days: trialDays }) : t('Get Vitto Plus')}
               </Text>
               {/* What Plus adds, the same table the Plus page in Settings shows. */}
-              <View style={styles.offerTable}>
-                <PlusComparison compact />
+              {/* Takes the page's spare height, so a tall phone shows a fuller
+                  table rather than a blank band above the price; a short one
+                  shows the rows that fit (see offerRows). */}
+              <View
+                style={styles.offerTable}
+                onLayout={(event) => {
+                  offerTableHeight.current = event.nativeEvent.layout.height;
+                  fitOffer();
+                }}
+              >
+                <PlusComparison compact fill maxRows={offerRows ?? undefined} />
+                {offerRows !== null && offerRows < PLUS_COMPARISON_ROWS ? (
+                  <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.offerMore}>
+                    {tn(PLUS_COMPARISON_ROWS - offerRows, '+ {count} more with Plus', '+ {count} more with Plus')}
+                  </Text>
+                ) : null}
               </View>
               {trialDays !== null ? (
               // Three stops across, not stacked: under the table they fit on
@@ -1696,25 +1748,25 @@ export function OnboardingScreen({
                 ].map((row) => (
                   <View key={row.title} style={styles.trialStep}>
                     <View style={[styles.timelineMark, styles.trialMark, row.filled && styles.timelineMarkOn]} />
-                    <Text style={styles.trialStepTitle}>{row.title}</Text>
-                    <Text style={styles.trialStepBody}>{row.body}</Text>
+                    <Text maxFontSizeMultiplier={OFFER_FOOTER_SCALE} style={styles.trialStepTitle}>{row.title}</Text>
+                    <Text maxFontSizeMultiplier={OFFER_FOOTER_SCALE} style={styles.trialStepBody}>{row.body}</Text>
                   </View>
                 ))}
               </View>
               ) : null}
               </>
               )}
-              {paywall.isDevAccount ? <Text style={styles.hint}>Dev account: Plus is always on here.</Text> : null}
-              {plusStatus?.mode === 'test' ? <Text style={styles.hint}>Test mode: no real payment is taken.</Text> : null}
+              {paywall.isDevAccount ? <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.hint}>Dev account: Plus is always on here.</Text> : null}
+              {plusStatus?.mode === 'test' ? <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.hint}>Test mode: no real payment is taken.</Text> : null}
             </View>
           ) : null}
 
           {stepId === 'personality' ? (
             <View style={styles.fill}>
-              <FitText style={[styles.title, short && styles.titleShort]} lines={2} minScale={0.7}>
+              <FitText maxFontSizeMultiplier={ONB_TITLE_SCALE} style={[styles.title, short && styles.titleShort]} lines={2} minScale={0.7}>
                 {t('Choose a personality for {pet}', { pet: petName })}
               </FitText>
-              {!short ? <Text style={styles.sub}>{t('Their personality: how they talk to you. Fine-tune it any time in Settings.')}</Text> : null}
+              {!short ? <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.sub}>{t('Their personality: how they talk to you. Fine-tune it any time in Settings.')}</Text> : null}
               <View style={styles.choices}>
                 <Grid columns={2}>
                   {personalities.map((option) => (
@@ -1735,7 +1787,7 @@ export function OnboardingScreen({
               </View>
               {picked.personality && personality === 'custom' && profile.age >= MATURE_PERSONALITY_AGE ? (
                 <View style={styles.personaBox}>
-                  <Text style={styles.fieldLabel}>{t('Who are they?')}</Text>
+                  <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.fieldLabel}>{t('Who are they?')}</Text>
                   <FInput
                     multiline
                     style={styles.persona}
@@ -1752,8 +1804,8 @@ export function OnboardingScreen({
                 </View>
               ) : preview ? (
                 <View style={styles.previewCard} testID={`personality-preview-${personality}`}>
-                  <Text style={styles.previewAbout}>{preview.about}</Text>
-                  {preview.sample ? <Text style={styles.previewQuote}>{t('“{quote}”', { quote: preview.sample })}</Text> : null}
+                  <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.previewAbout}>{preview.about}</Text>
+                  {preview.sample ? <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.previewQuote}>{t('“{quote}”', { quote: preview.sample })}</Text> : null}
                 </View>
               ) : null}
             </View>
@@ -1761,17 +1813,17 @@ export function OnboardingScreen({
 
           {stepId === 'notifications' ? (
             <View style={[styles.fill, styles.centred]}>
-              <FitText style={styles.title} lines={2} minScale={0.7}>{t('Get reminders from {pet}', { pet: petName })}</FitText>
+              <FitText maxFontSizeMultiplier={ONB_TITLE_SCALE} style={styles.title} lines={2} minScale={0.7}>{t('Get reminders from {pet}', { pet: petName })}</FitText>
               <View style={styles.notification}>
                 <View style={styles.notificationIcon}>
                   <SpriteFrame sheet={sheetByBreed(breed)} frame={portraitFrame(sheetByBreed(breed))} size={58} />
                 </View>
                 <View style={styles.notificationText}>
                   {/* A long name shrinks a touch rather than breaking mid-word on a 320pt phone. */}
-                  <FitText style={styles.notificationTitle}>{t('From {pet}', { pet: PetName })}</FitText>
-                  <Text style={styles.notificationBody}>{t('A quick walk would make my whole day!')}</Text>
+                  <FitText maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.notificationTitle}>{t('From {pet}', { pet: PetName })}</FitText>
+                  <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.notificationBody}>{t('A quick walk would make my whole day!')}</Text>
                 </View>
-                <Text style={styles.notificationTime}>{tx('how long ago a notification arrived', 'now')}</Text>
+                <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.notificationTime}>{tx('how long ago a notification arrived', 'now')}</Text>
               </View>
               {pet(petRoom(180, 80 + 100))}
             </View>
@@ -1779,15 +1831,15 @@ export function OnboardingScreen({
 
           {stepId === 'health' ? (
             <View style={[styles.fill, styles.centred]}>
-              <Text style={styles.title}>{t('Connect Apple Health')}</Text>
-              <Text style={styles.sub}>{t('So {pet} is looked after even on days you forget to log.', { pet: petName })}</Text>
+              <Text maxFontSizeMultiplier={ONB_TITLE_SCALE} style={styles.title}>{t('Connect Apple Health')}</Text>
+              <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.sub}>{t('So {pet} is looked after even on days you forget to log.', { pet: petName })}</Text>
               <View style={styles.healthList}>
                 {HEALTH_FEEDS.map((feed) => (
                   <View key={feed.label} style={styles.healthRow}>
                     <View style={styles.healthDot} />
                     <View style={styles.healthText}>
-                      <Text style={styles.healthLabel}>{feed.label}</Text>
-                      <Text style={styles.healthDetail}>{feed.detail}</Text>
+                      <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.healthLabel}>{feed.label}</Text>
+                      <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.healthDetail}>{feed.detail}</Text>
                     </View>
                   </View>
                 ))}
@@ -1798,13 +1850,13 @@ export function OnboardingScreen({
 
           {stepId === 'dayOne' ? (
             <View style={[styles.fill, styles.centred]}>
-              <Text style={styles.dayKicker}>{t('Day {day}', { day: 1 })}</Text>
-              <Text style={styles.title}>{t('Happy {weekday}!', { weekday: new Date().toLocaleDateString(formatLocale(), { weekday: 'long' }) })}</Text>
+              <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.dayKicker}>{t('Day {day}', { day: 1 })}</Text>
+              <Text maxFontSizeMultiplier={ONB_TITLE_SCALE} style={styles.title}>{t('Happy {weekday}!', { weekday: new Date().toLocaleDateString(formatLocale(), { weekday: 'long' }) })}</Text>
               {pet(petRoom(190, 80 + 230))}
               <View style={styles.dayCard}>
-                <Text style={styles.dayCardKicker}>{t('A gentle reminder')}</Text>
-                <Text style={styles.dayCardTitle}>{t('Good things take time.')}</Text>
-                <Text style={styles.dayCardBody}>{survival.detail}</Text>
+                <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.dayCardKicker}>{t('A gentle reminder')}</Text>
+                <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.dayCardTitle}>{t('Good things take time.')}</Text>
+                <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.dayCardBody}>{survival.detail}</Text>
               </View>
             </View>
           ) : null}
@@ -1814,12 +1866,12 @@ export function OnboardingScreen({
 
       <View style={[styles.footer, { backgroundColor: F.bg }, keyboardUp && styles.footerOverKeyboard]}>
         <View style={styles.footerInner}>
-          {(stepError ?? error) ? <Text style={styles.error}>{stepError ?? error}</Text> : null}
+          {(stepError ?? error) ? <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.error}>{stepError ?? error}</Text> : null}
           {stepId === 'plusOffer' && plusLoading ? (
             <FButton label={t('Loading')} busy disabled onPress={() => {}} />
           ) : stepId === 'plusOffer' ? (
             <>
-              <Text style={styles.offerPrice}>
+              <Text maxFontSizeMultiplier={OFFER_FOOTER_SCALE} style={styles.offerPrice}>
                 {trialDays !== null
                   ? yearly.note
                     ? tRich('{days} days free, then {yearlyPrice} ({note})', { yearlyPrice }, { days: trialDays, note: yearly.note.toLowerCase() })
@@ -1840,22 +1892,22 @@ export function OnboardingScreen({
                 disabled={plusBusy !== null}
                 style={styles.linkRow}
               >
-                <Text style={styles.linkLarge}>
+                <Text maxFontSizeMultiplier={OFFER_FOOTER_SCALE} style={styles.linkLarge}>
                   {trialDays !== null ? t('Or {price} a month, no trial', { price: monthly.price }) : t('Or {price} a month', { price: monthly.price })}
                 </Text>
               </Pressable>
               {/* What the App Store requires on any screen that sells a subscription. */}
-              <Text style={styles.offerLegal}>
+              <Text maxFontSizeMultiplier={OFFER_FOOTER_SCALE} style={styles.offerLegal}>
                 {/* The links on a line of their own, never broken across two. */}
                 {LEGAL_LINKS.privacy
                   ? tRich('Renews automatically. Cancel anytime in Settings.\n{terms} · {privacy}', {
                       terms: (
-                        <Text style={styles.offerLegalLink} accessibilityRole="link" onPress={() => void Linking.openURL(LEGAL_LINKS.terms)}>
+                        <Text maxFontSizeMultiplier={OFFER_FOOTER_SCALE} style={styles.offerLegalLink} accessibilityRole="link" onPress={() => void Linking.openURL(LEGAL_LINKS.terms)}>
                           {t('Terms')}
                         </Text>
                       ),
                       privacy: (
-                        <Text
+                        <Text maxFontSizeMultiplier={OFFER_FOOTER_SCALE}
                           style={styles.offerLegalLink}
                           accessibilityRole="link"
                           onPress={() => void Linking.openURL(LEGAL_LINKS.privacy!)}
@@ -1866,7 +1918,7 @@ export function OnboardingScreen({
                     })
                   : tRich('Renews automatically. Cancel anytime in Settings.\n{terms}', {
                       terms: (
-                        <Text style={styles.offerLegalLink} accessibilityRole="link" onPress={() => void Linking.openURL(LEGAL_LINKS.terms)}>
+                        <Text maxFontSizeMultiplier={OFFER_FOOTER_SCALE} style={styles.offerLegalLink} accessibilityRole="link" onPress={() => void Linking.openURL(LEGAL_LINKS.terms)}>
                           {t('Terms')}
                         </Text>
                       ),
@@ -1920,7 +1972,7 @@ export function OnboardingScreen({
               <FButton label={footer.label} busy={busy || claiming} disabled={footer.disabled} onPress={() => void advance()} />
               {stepId === 'yourName' && footer.disabled ? (
                 <Pressable accessibilityRole="button" onPress={() => goNext()} style={styles.linkRow}>
-                  <Text style={styles.linkLarge}>{t('Skip')}</Text>
+                  <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.linkLarge}>{t('Skip')}</Text>
                 </Pressable>
               ) : null}
             </>
@@ -1931,25 +1983,63 @@ export function OnboardingScreen({
   );
 }
 
-/** The pet's speech bubble: soft grey, tail pointing down at them. */
-function Bubble({ children }: { children: ReactNode }) {
+/**
+ * The pet's speech bubble: as wide as what it says, centred over the pet with
+ * its tail pointing straight down at them, and popping in as each new line is
+ * said. (It was a full-width grey band with its tail off to the left, which
+ * read as a banner rather than the pet talking.)
+ */
+function Bubble({ children, tail = true }: { children: ReactNode; tail?: boolean }) {
+  const reduced = useReducedMotion();
+  const pop = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  const said = typeof children === 'string' ? children : undefined;
+  useEffect(() => {
+    if (reduced) return;
+    pop.setValue(0);
+    Animated.spring(pop, { toValue: 1, speed: 14, bounciness: 9, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [said, reduced, pop]);
   return (
-    <View style={styles.bubble}>
-      <Text style={styles.bubbleText}>{children}</Text>
-      <View style={styles.bubbleTail} />
-    </View>
+    <Animated.View
+      style={[
+        styles.bubble,
+        {
+          opacity: pop.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
+          // Grows out of the tail, toward the pet, not from the bubble's middle.
+          transform: [
+            { translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) },
+            { scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) },
+          ],
+        },
+      ]}
+      accessibilityRole="text"
+    >
+      <View style={styles.bubbleBox}>
+        {/* Grows with the reader's text size, but not past where a long line still fits above the pet. */}
+        <Text style={styles.bubbleText} maxFontSizeMultiplier={1.4}>{children}</Text>
+      </View>
+      {/* In the flow under the box, centred by layout: no percentages or
+          offsets to fall out of place as the bubble resizes. Pulled up so its
+          middle sits on the box's bottom edge, where its fill covers that bit
+          of outline and its two edges run on from it. */}
+      {tail ? <View style={styles.bubbleTail} /> : null}
+    </Animated.View>
   );
 }
 
 /** Answers in rows of `columns`, every row sharing the height the page can give. */
 function Grid({ columns, children }: { columns: number; children: ReactNode }) {
   const items = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
+  const { fontScale } = useWindowDimensions();
+  const big = bigText(fontScale);
+  // At the accessibility text sizes the answers stack in one column, as iOS's
+  // own layouts do: side by side, "Weightlifting" no longer fit half the width.
+  const perRow = fontScale >= ACCESSIBILITY_TEXT ? 1 : columns;
   const rows: ReactNode[][] = [];
-  for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
+  for (let i = 0; i < items.length; i += perRow) rows.push(items.slice(i, i + perRow));
   return (
     <>
       {rows.map((row, n) => (
-        <View key={n} style={styles.gridRow}>
+        <View key={n} style={[styles.gridRow, big && styles.gridRowBigText]}>
           {row.map((item, m) => (
             <View key={m} style={styles.gridCell}>
               {item}
@@ -1986,36 +2076,37 @@ function FChoice({
   style?: StyleProp<ViewStyle>;
 }) {
   const centred = align === 'center' && !note && !detail;
+  const big = bigText(useWindowDimensions().fontScale);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: Boolean(selected) }}
       onPress={onPress}
-      style={({ pressed }) => [styles.choice, selected && styles.selected, pressed && styles.pressed, style]}
+      style={({ pressed }) => [styles.choice, selected && styles.selected, pressed && styles.pressed, style, big && styles.choiceBigText]}
     >
       <View style={[styles.choiceText, centred && styles.choiceTextCentred]}>
         {/* Never "…" and never a word broken in two ("Weightliftin / g"): a
             label too long for its lines shrinks to fit (see FitText). */}
-        <FitText
+        <FitText maxFontSizeMultiplier={ONB_TEXT_SCALE}
           style={[
             styles.choiceLabel,
             !centred && styles.choiceLabelLeft,
             selected && styles.choiceLabelOn,
           ]}
-          lines={2}
+          lines={big ? 3 : 2}
         >
           {label}
         </FitText>
         {detail ? (
-          <FitText style={styles.choiceDetail} lines={detailLines}>
+          <FitText maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.choiceDetail} lines={big ? detailLines + 2 : detailLines}>
             {detail}
           </FitText>
         ) : null}
-        {stats ? <FitText style={styles.choiceStats}>{stats}</FitText> : null}
+        {stats ? <FitText maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.choiceStats}>{stats}</FitText> : null}
       </View>
       {/* A word or two, written to fit beside any label: no shrinking needed, and
           held at its own width so the label gives way (on web it was squeezed onto two lines). */}
-      {note ? <Text style={styles.choiceNote}>{note}</Text> : null}
+      {note ? <Text maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.choiceNote}>{note}</Text> : null}
       {/* Picked shows as the coral outline alone: a tick beside the label took
           its room and made longer labels shrink to fit. */}
     </Pressable>
@@ -2025,33 +2116,39 @@ function FChoice({
 /** The chunky button: a solid face over a darker lip, which it presses down into. */
 
 /** What the free app does, against what Plus adds. */
-function PerkCompare({ free, plus }: { free: string; plus: string }) {
-  return (
-    <View style={styles.compare}>
-      <View style={styles.compareCell}>
-        <Text style={styles.compareLabel}>{tx('the free plan, beside Plus', 'Free')}</Text>
-        <Text style={styles.compareValue}>{free}</Text>
-      </View>
-      <View style={[styles.compareCell, styles.compareCellPlus]}>
-        <Text style={[styles.compareLabel, styles.compareLabelPlus]}>Plus</Text>
-        <Text style={[styles.compareValue, styles.compareValuePlus]}>{plus}</Text>
-      </View>
-    </View>
-  );
-}
-
 function PlanRow({ text, last }: { text: string; last?: boolean }) {
+  const big = bigText(useWindowDimensions().fontScale);
   return (
-    <View style={[styles.planRow, !last && styles.planRowRuled]}>
+    <View style={[styles.planRow, !last && styles.planRowRuled, big && styles.planRowBigText]}>
       <View style={styles.planDot} />
-      <FitText style={styles.planText} lines={2} containerStyle={styles.planTextBox}>
+      <FitText maxFontSizeMultiplier={ONB_TEXT_SCALE} style={styles.planText} lines={2} containerStyle={styles.planTextBox}>
         {text}
       </FitText>
     </View>
   );
 }
 
-const HOME_INDICATOR_INSET = Platform.OS === 'ios' ? 24 : 12;
+/** The bubble's outline, and its tail's side: the tail's sums depend on both. */
+const BUBBLE_EDGE = 2;
+const BUBBLE_TAIL = 16;
+
+/**
+ * Room above each page: just under the status bar, whatever the phone. It was
+ * a flat 56 (right for a notch or Dynamic Island), which on an SE's 20pt status
+ * bar left 36pt empty above every page, the room the Plus offer ran short of.
+ * Read once, without a provider: the status bar does not move in onboarding.
+ */
+const TOP_INSET = initialWindowMetrics?.insets.top;
+const HEADER_TOP = TOP_INSET === undefined ? 56 : Math.min(56, Math.max(20, TOP_INSET) + 6);
+
+/**
+ * Room under the buttons for the home indicator: 24 where there is one, a
+ * little where there is not (an SE, with its home button), rather than 24 on
+ * every phone.
+ */
+const BOTTOM_INSET = initialWindowMetrics?.insets.bottom;
+const HOME_INDICATOR_INSET =
+  BOTTOM_INSET === undefined ? (Platform.OS === 'ios' ? 24 : 12) : Math.min(24, Math.max(4, BOTTOM_INSET));
 const MAX_WIDTH = 560;
 
 const styles = themedStyles(() => {
@@ -2059,9 +2156,9 @@ const styles = themedStyles(() => {
   const dark = getColorScheme() === 'dark';
   return {
     screen: { flex: 1 },
-    header: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingTop: 56, paddingHorizontal: 18, paddingBottom: 4 },
+    header: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingTop: HEADER_TOP, paddingHorizontal: 18, paddingBottom: 4 },
     headerEnd: { justifyContent: 'flex-end' },
-    headerSpacer: { height: 56 },
+    headerSpacer: { height: HEADER_TOP },
     headerBalance: { width: 12 },
     backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: F.soft },
     backMark: { fontFamily: FONT.medium, fontSize: 32, lineHeight: 40, color: F.sub, marginTop: -3, marginLeft: -2 },
@@ -2108,8 +2205,8 @@ const styles = themedStyles(() => {
     fieldLabel: { fontFamily: FONT.medium, fontSize: 16, lineHeight: 21, color: F.text, marginTop: 4 },
     fieldHint: { fontFamily: FONT.regular, fontSize: 14, color: F.sub },
     link: { fontFamily: FONT.medium, fontSize: 15, lineHeight: 20, color: F.sub },
-    linkLarge: { fontFamily: FONT.medium, fontSize: 17, lineHeight: 22, color: F.sub },
-    linkRow: { alignItems: 'center', paddingVertical: 10 },
+    linkLarge: { fontFamily: FONT.medium, fontSize: 17, lineHeight: 22, color: F.sub, textAlign: 'center' },
+    linkRow: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingVertical: 10 },
     error: { fontFamily: FONT.medium, fontSize: 14, lineHeight: 19, color: colors.danger, textAlign: 'center' },
 
     welcomePets: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', marginBottom: 6 },
@@ -2139,27 +2236,37 @@ const styles = themedStyles(() => {
       overflow: 'hidden',
     },
 
-    petArea: { alignItems: 'center', alignSelf: 'stretch', marginTop: 4 },
+    // Under the words around it: the pet's glow spills over the label above and
+    // the question below, and has to sit behind them, not tint them.
+    petArea: { alignItems: 'center', alignSelf: 'stretch', marginTop: 4, zIndex: -1 },
     // Full width, so the pet's soft glow fades out instead of stopping at a box edge.
     petPress: { alignSelf: 'stretch' },
-    petStage: { backgroundColor: 'transparent', alignSelf: 'stretch' },
-    bubble: {
-      alignSelf: 'stretch',
-      backgroundColor: F.soft,
-      borderRadius: 24,
+    // Not clipped: the glow is 1.6 times the pet (PetAura), and this box is only
+    // as tall as the pet, so clipping cut it off flat above and below.
+    petStage: { backgroundColor: 'transparent', alignSelf: 'stretch', overflow: 'visible' },
+    // The bubble and its tail as one column, as wide as the words.
+    bubble: { alignSelf: 'center', alignItems: 'center', maxWidth: '88%', marginBottom: 6 },
+    bubbleBox: {
+      backgroundColor: F.bg,
+      borderRadius: 22,
+      borderWidth: BUBBLE_EDGE,
+      borderColor: F.softEdge,
       paddingHorizontal: 20,
-      paddingVertical: 14,
-      marginBottom: 8,
+      paddingVertical: 12,
     },
-    bubbleText: { fontFamily: FONT.medium, fontSize: 17, lineHeight: 24, color: F.text },
+    bubbleText: { fontFamily: FONT.semibold, fontSize: 17, lineHeight: 23, color: F.text, textAlign: 'center' },
+    // A square turned on its corner, edged on its two lower sides only (the V),
+    // its middle on the middle of the box's bottom edge: its fill hides that
+    // stretch of outline and the V's arms meet the outline exactly there.
     bubbleTail: {
-      position: 'absolute',
-      bottom: -8,
-      left: 34,
-      width: 20,
-      height: 20,
-      borderRadius: 4,
-      backgroundColor: F.soft,
+      width: BUBBLE_TAIL,
+      height: BUBBLE_TAIL,
+      marginTop: -(BUBBLE_TAIL / 2 + BUBBLE_EDGE / 2),
+      borderRightWidth: BUBBLE_EDGE,
+      borderBottomWidth: BUBBLE_EDGE,
+      borderBottomRightRadius: 3,
+      borderColor: F.softEdge,
+      backgroundColor: F.bg,
       transform: [{ rotate: '45deg' }],
     },
 
@@ -2168,7 +2275,9 @@ const styles = themedStyles(() => {
     questionPage: { justifyContent: 'center' },
     // As tall as its answers (shrinking them if the page is short), never taller.
     questionChoices: { flexShrink: 1, minHeight: 0, marginTop: 14, gap: CHOICE_GAP },
+    choicesBigText: { flexShrink: 0 },
     gridRow: { flexDirection: 'row', gap: CHOICE_GAP, flexBasis: 64, flexShrink: 1, flexGrow: 0, minHeight: MIN_CHOICE, maxHeight: 68 },
+    gridRowBigText: { flexBasis: 'auto', flexShrink: 0, maxHeight: 10000 },
     gridCell: { flex: 1 },
     // A choice with a two-line detail under its label.
     choiceCompact: { flexBasis: 70, maxHeight: 84, paddingVertical: 8 },
@@ -2176,6 +2285,8 @@ const styles = themedStyles(() => {
     // a phone the text met the border top and bottom.
     choiceDetailed: { flexBasis: 72, minHeight: DETAILED_CHOICE, maxHeight: 80, paddingVertical: 8 },
     choiceTall: { flexBasis: 92, maxHeight: 104, paddingVertical: 10 },
+    // Big text: as tall as the words need, never squeezed (the page scrolls).
+    choiceBigText: { flexBasis: 'auto', flexShrink: 0, flexGrow: 1, maxHeight: 10000, paddingVertical: 12 },
     choice: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -2247,7 +2358,7 @@ const styles = themedStyles(() => {
       justifyContent: 'center',
     },
     chipOn: { borderColor: F.green, backgroundColor: F.greenPale },
-    chipLabel: { fontFamily: FONT.medium, fontSize: 16, lineHeight: 21, color: F.sub },
+    chipLabel: { fontFamily: FONT.medium, fontSize: 16, lineHeight: 21, color: F.sub, flexShrink: 0 },
     chipLabelOn: { color: F.text },
 
     join: { alignSelf: 'stretch', marginTop: 14, gap: 10 },
@@ -2264,48 +2375,18 @@ const styles = themedStyles(() => {
       textTransform: 'uppercase',
       color: '#f29b0f',
     },
-    perkStage: { alignSelf: 'stretch', marginTop: 12, gap: 8 },
-    voice: { maxWidth: '80%', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: F.soft },
-    voiceLeft: { alignSelf: 'flex-start', borderBottomLeftRadius: 6 },
-    voiceRight: { alignSelf: 'flex-end', borderBottomRightRadius: 6 },
-    voiceTag: { fontFamily: FONT.semibold, fontSize: 12, lineHeight: 16, letterSpacing: 1, textTransform: 'uppercase', color: F.green },
-    voiceLine: { fontFamily: FONT.medium, fontSize: 16, lineHeight: 22, color: F.text, marginTop: 2 },
-    mealCard: {
-      alignSelf: 'stretch',
-      marginTop: 12,
-      padding: 14,
-      borderRadius: 26,
-      backgroundColor: dark ? colors.cardSoft : '#fff4e2',
-      alignItems: 'center',
-      gap: 12,
-    },
-    viewfinder: { width: 200, height: 124, alignItems: 'center', justifyContent: 'center', marginBottom: 10, overflow: 'hidden' },
-    // A fixed size, not just pinned edges: iOS drew the photo at its own 900px
-    // across the whole page when only the edges were given.
-    mealPhoto: { position: 'absolute', top: 6, left: 6, width: 188, height: 112, borderRadius: 14, overflow: 'hidden' },
-    corner: { position: 'absolute', width: 22, height: 22, borderColor: F.green },
-    corner_tl: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 10 },
-    corner_tr: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 10 },
-    corner_bl: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 10 },
-    corner_br: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 10 },
-    mealChips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-    mealChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: F.bg, borderWidth: 2, borderColor: F.border },
-    mealChipLabel: { fontFamily: FONT.semibold, fontSize: 14, lineHeight: 19, color: F.text },
-    chat: { alignSelf: 'stretch', marginTop: 12, gap: 10 },
-    chatBubble: { maxWidth: '84%', paddingHorizontal: 16, paddingVertical: 11, borderRadius: 22 },
-    chatMine: { alignSelf: 'flex-end', backgroundColor: F.green, borderBottomRightRadius: 6 },
-    chatTheirs: { alignSelf: 'flex-start', backgroundColor: F.soft, borderBottomLeftRadius: 6 },
-    chatText: { fontFamily: FONT.medium, fontSize: 16, lineHeight: 22, color: F.text },
-    chatTextMine: { color: '#ffffff' },
-    compare: { alignSelf: 'stretch', flexDirection: 'row', gap: 10, marginTop: 12 },
-    compareCell: { flex: 1, padding: 12, borderRadius: 20, borderWidth: 2, borderColor: F.border },
-    compareCellPlus: { borderColor: F.green, backgroundColor: F.greenPale },
-    compareLabel: { fontFamily: FONT.semibold, fontSize: 12, lineHeight: 16, letterSpacing: 1, textTransform: 'uppercase', color: F.sub },
-    compareLabelPlus: { color: F.green },
-    compareValue: { fontFamily: FONT.medium, fontSize: 15, lineHeight: 20, color: F.sub, marginTop: 3 },
-    compareValuePlus: { color: F.text },
+    perkList: { alignSelf: 'stretch', marginTop: 8, gap: 10 },
+    perkRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, borderRadius: 20, backgroundColor: F.soft },
+    perkTick: { width: 24, height: 24, borderRadius: 12, backgroundColor: F.green, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+    perkTickMark: { fontFamily: FONT.semibold, fontSize: 14, lineHeight: 18, color: '#ffffff' },
+    perkText: { flex: 1 },
+    perkTitle: { fontFamily: FONT.semibold, fontSize: 17, lineHeight: 22, color: F.text },
+    perkBody: { fontFamily: FONT.regular, fontSize: 15, lineHeight: 20, color: F.sub, marginTop: 2 },
 
-    offerTable: { marginTop: 10, marginBottom: 14 },
+    offerTable: { flexGrow: 1, justifyContent: 'center', marginTop: 10, marginBottom: 14 },
+    offerMore: { fontFamily: FONT.medium, fontSize: 14, lineHeight: 19, color: F.sub, textAlign: 'center', marginTop: 6 },
+    notNow: { minHeight: 36, paddingHorizontal: 14, borderRadius: 18, justifyContent: 'center', backgroundColor: F.soft },
+    notNowLabel: { fontFamily: FONT.medium, fontSize: 16, lineHeight: 20, color: F.text },
     offerBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },
     offerLoading: { marginTop: 80 },
     offerReady: { fontFamily: FONT.semibold, fontSize: 16, lineHeight: 21, color: F.green, textAlign: 'center', marginTop: 4 },
@@ -2355,6 +2436,8 @@ const styles = themedStyles(() => {
       marginBottom: 4,
     },
     planRow: { flexDirection: 'row', alignItems: 'center', gap: 14, flexBasis: 48, flexShrink: 1, minHeight: 34 },
+    // Big text: each goal as tall as its lines, off the rules (the page scrolls).
+    planRowBigText: { flexBasis: 'auto', flexShrink: 0, paddingVertical: 10 },
     planRowRuled: { borderBottomWidth: 1.5, borderBottomColor: dark ? colors.hairline : '#f3e7c9' },
     planDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: F.green },
     planTextBox: { flex: 1 },

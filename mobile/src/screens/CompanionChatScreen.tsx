@@ -3,7 +3,7 @@ import { SETTINGS_MAX_WIDTH } from '../components/settingsKit';
 import { ActivityIndicator, InputAccessoryView, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { companion as ai, describeReminderDays, errorMessage, formatReminderTime, type PetState, type Weekday } from '@vitto/core';
-import { TextButton } from '../components/ui';
+import { PrimaryButton } from '../components/ui';
 import { PetSpriteAvatar } from '../components/PetSpriteAvatar';
 import { askReportReply } from '../components/safetyActions';
 import { colors, fonts, layout, themedStyles } from '../theme';
@@ -312,8 +312,11 @@ export function CompanionChatScreen({ pet, life, onClose, onOpenPlus, onApplyPro
         <View style={styles.limit}>
           <Text style={styles.limitTitle}>{t('{pet} is all talked out for today.', { pet: pet.name })}</Text>
           <Text style={styles.limitBody}>{t('You get {count} messages a day. It resets on its own — come back later.', { count: limits.messagesPerDay })}</Text>
+          {/* A real button, not a link: wanting to keep talking is the best moment to offer more. */}
           {onOpenPlus ? (
-            <TextButton label={t('Chat more with Plus')} tone="coral" onPress={onOpenPlus} />
+            <View style={styles.limitAction}>
+              <PrimaryButton label={t('Keep talking with Plus')} onPress={onOpenPlus} />
+            </View>
           ) : null}
         </View>
       ) : (
@@ -475,6 +478,7 @@ const styles = themedStyles(() => ({
   sendMark: { fontFamily: fonts.pixelBold, fontSize: 26, color: '#fffdf8' },
   limit: { margin: 14, padding: 16, borderRadius: 4, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.card },
   limitTitle: { fontFamily: fonts.pixel, fontSize: 22, color: colors.ink },
+  limitAction: { marginTop: 14 },
   limitBody: { fontFamily: fonts.pixel, fontSize: 17, lineHeight: 25, color: colors.inkSoft, marginTop: 6 },
   remaining: { fontFamily: fonts.pixel, fontSize: 13, color: colors.faint, textAlign: 'center', paddingTop: 6 },
   composerKeyboardUp: { paddingBottom: 8 },

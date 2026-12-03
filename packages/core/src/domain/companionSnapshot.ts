@@ -1,7 +1,7 @@
 import type { HealthEvent, MealMetadata, WorkoutMetadata } from './health';
-import { WATER_GOAL_ML, waterMlForDay } from './hydration';
+import { WATER_GOAL_ML, formatWater, waterMlForDay } from './hydration';
 import { calorieEstimate } from './macros';
-import { convertWeightValue, type BodyProfile } from './macroTargets';
+import { convertWeightValue, measurementSystemOf, type BodyProfile } from './macroTargets';
 import type { PetState } from './pet';
 import { coinsOf } from './coins';
 import { isRemoved } from './removedEvents';
@@ -83,7 +83,10 @@ export const companionSnapshot = (input: {
   }
 
   // Water.
-  lines.push(`Water today: ${waterMlForDay(events as HealthEvent[], now).toLocaleString('en-US')} of ${WATER_GOAL_ML.toLocaleString('en-US')} ml.`);
+  // In their units, as the Water tab shows it: told "250 of 2000 ml", the pet
+  // said exactly that to someone whose app is in fl oz.
+  const system = measurementSystemOf(profile);
+  lines.push(`Water today: ${formatWater(waterMlForDay(events as HealthEvent[], now), system)} of ${formatWater(WATER_GOAL_ML, system)}.`);
 
   // Recent workouts, newest first, with what they did.
   const workouts = events

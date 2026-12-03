@@ -149,6 +149,10 @@ describe('the rest of the app, for the pet', () => {
     expect(app).toContain('Their split, in order: Push, Rest, Legs');
     expect(app).toContain('Last 7 days:');
     expect(app).toMatch(/coins: \d+/);
+    // Water in the units their app is in: mL and litres here, fl oz for a lb profile.
+    expect(app).toContain('Water today: 0 mL of 2 L.');
+    const imperial = buildLifeContext({ pet, events: [], profile: { ...profile, weightUnit: 'lb', heightUnit: 'ft' }, stepGoal: 8000, now: NOW });
+    expect(imperial.app!.join('\n')).toContain('Water today: 0 fl oz of 67.5 fl oz.');
     // And today's day in it: day 3, Legs.
     expect(life.today.plan).toEqual({ day: 3, of: 3, routine: 'Legs', exercises: ['Leg Press', 'Leg Curl'] });
   });

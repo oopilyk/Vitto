@@ -94,10 +94,13 @@ export function FitText({ children, style, lines = 1, minScale = 0.7, containerS
       : null;
   const widest = (event: { nativeEvent: { lines: { width: number }[] } }) =>
     event.nativeEvent.lines.reduce((most, line) => Math.max(most, line.width), 0);
-  const measure = (set: (width: number) => void): Partial<TextProps> =>
-    WEB
-      ? { onLayout: (event) => set(event.nativeEvent.layout.width) }
-      : { onTextLayout: (event) => set(widest(event)) };
+  // The ruler scales with the phone's text size exactly as the text does, or
+  // a capped text was measured at the uncapped size and shrunk for nothing.
+  const scaling: Partial<TextProps> = { maxFontSizeMultiplier: rest.maxFontSizeMultiplier, allowFontScaling: rest.allowFontScaling };
+  const measure = (set: (width: number) => void): Partial<TextProps> => ({
+    ...scaling,
+    ...(WEB ? { onLayout: (event) => set(event.nativeEvent.layout.width) } : { onTextLayout: (event) => set(widest(event)) }),
+  });
 
   return (
     <View

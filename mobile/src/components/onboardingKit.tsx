@@ -10,13 +10,23 @@ import { colors, getColorScheme, themedStyles } from '../theme';
  * face set big, clean surfaces, and the app's coral for "go" and "chosen".
  */
 
-/** The rounded face (Rubik). Load it with `useFonts` from @expo-google-fonts/rubik. */
+/** The rounded face (Rubik), loaded by App before anything draws. */
 export const ONB_FONT = {
   regular: 'Rubik_400Regular',
   medium: 'Rubik_500Medium',
   semibold: 'Rubik_600SemiBold',
   bold: 'Rubik_700Bold',
 };
+
+/**
+ * How far the phone's text size may grow type before you're in the app, as a
+ * multiple of its own size. Uncapped, the largest accessibility sizes (about
+ * 3x) broke "companion" mid-word, pushed the pets and the button off a small
+ * phone and cut the button's label. 2x still grows body text a long way;
+ * titles, buttons and fields, already set big, stop sooner.
+ */
+export const ONB_TEXT_SCALE = 2;
+export const ONB_TITLE_SCALE = 1.5;
 
 /**
  * Clean white, soft greys and the app's coral, in the manner of the best pet
@@ -80,7 +90,11 @@ export function OnbButton({
       ]}
     >
       {/* A long label shrinks rather than ending in "…". */}
-      <FitText style={[kit.buttonLabel, primary ? kit.buttonLabelPrimary : kit.buttonLabelSecondary]} minScale={0.6}>
+      <FitText
+        style={[kit.buttonLabel, primary ? kit.buttonLabelPrimary : kit.buttonLabelSecondary]}
+        minScale={0.6}
+        maxFontSizeMultiplier={ONB_TITLE_SCALE}
+      >
         {busy ? '…' : label}
       </FitText>
     </Pressable>
@@ -96,7 +110,7 @@ export function OnbInput({ form, placeholder, ...props }: TextInputProps & { for
   // A paragraph box keeps the native placeholder: it starts at the top-left
   // and wraps, which is what a paragraph's hint should do.
   if (props.multiline) {
-    return <TextInput placeholderTextColor={onboardingPalette().sub} placeholder={placeholder} {...props} style={style} />;
+    return <TextInput maxFontSizeMultiplier={ONB_TEXT_SCALE} placeholderTextColor={onboardingPalette().sub} placeholder={placeholder} {...props} style={style} />;
   }
   // One-line boxes draw their hint themselves. iOS drew the native placeholder
   // of a centred number field with its letters spread wide apart and cut off
@@ -127,6 +141,7 @@ export function OnbInput({ form, placeholder, ...props }: TextInputProps & { for
       {/* The native placeholder stays for VoiceOver, drawn invisible. A number
           pad has no key to close it, so it brings a Done bar. */}
       <Input
+        maxFontSizeMultiplier={ONB_TITLE_SCALE}
         placeholder={caretToHint ? undefined : placeholder}
         placeholderTextColor="transparent"
         accessibilityLabel={caretToHint ? (props.accessibilityLabel ?? placeholder) : undefined}
@@ -136,6 +151,7 @@ export function OnbInput({ form, placeholder, ...props }: TextInputProps & { for
       {placeholder && empty ? (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, kit.hintBox, { paddingHorizontal: inset }]}>
           <FitText
+            maxFontSizeMultiplier={ONB_TITLE_SCALE}
             onTextLayout={(event) => {
               const width = event.nativeEvent.lines[0]?.width ?? 0;
               setHintWidth((current) => (Math.abs(current - width) < 0.5 ? current : width));

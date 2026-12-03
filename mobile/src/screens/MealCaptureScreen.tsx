@@ -13,7 +13,7 @@ import { SheetPage } from '../components/SheetPage';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Path } from 'react-native-svg';
-import {  MAX_SAVED_MEAL_NAME, detectFoodEffects,type FoodSearchResult, type MealAnalysis, type MealMetadata, type MealPetContext, type RepeatableMeal, forSlot, calorieEstimate, quickAddAnalysis, servingGrams, servingsFrom, amountIn, type PortionUnit, slotForTime, type MealSlot, type HealthEvent, type MacroTotals, repeatMeal, describeSubMacros, errorMessage, servingText, foodNameText, lookupBarcode, searchFoodsByName, toMealAnalysis, toPlateAnalysis, describeMeal, MAX_MEAL_TEXT_LENGTH } from '@vitto/core';
+import {  MAX_SAVED_MEAL_NAME, detectFoodEffects,type FoodSearchResult, type MealAnalysis, type MealMetadata, type MealPetContext, type RepeatableMeal, forSlot, calorieEstimate, quickAddAnalysis, servingGrams, hasCountedServing, servingsFrom, amountIn, type PortionUnit, slotForTime, type MealSlot, type HealthEvent, type MacroTotals, repeatMeal, describeSubMacros, errorMessage, servingText, foodNameText, lookupBarcode, searchFoodsByName, toMealAnalysis, toPlateAnalysis, describeMeal, MAX_MEAL_TEXT_LENGTH } from '@vitto/core';
 import { analyzeMealImage, correctMealAnalysis, shrinkForUpload, type PickedImage } from '../services/mealAnalysis';
 import { CloseButton, ErrorText, NumberInput, PressableScale, PrimaryButton, TextButton, DoneTextInput, Mark, haptic, useKeyboardLift } from '../components/ui';
 import { MealCamera, type CameraMode, type CameraShot } from '../components/MealCamera';
@@ -1219,16 +1219,22 @@ function RecentMeals({
 
 const MIN_SERVINGS = 0.5;
 
-/** Foods listed per 100 g are thought of in grams; ones with a serving ("1 slice") in servings. */
-// Grams whenever the food can be weighed, so "100 g of rice" is what is typed;
-// servings only for a food with no weight to go by.
-const defaultUnit = (food: FoodSearchResult): PortionUnit => (servingGrams(food) !== undefined ? 'g' : 'serving');
 /**
- * What a food goes on the plate as: 100 g of anything that can be weighed (a
- * plate is weighed in round amounts: "100 g of steak", not the database's
- * 1 oz serving of it, which came out as 28 g), else one serving.
+ * A food with a serving you count ("1 medium (118 g)", "1 bar") goes on the
+ * plate as one of those, the amount and calories the search row just showed:
+ * it used to land as 100 g, so a tapped "1 medium · 105 kcal" banana read
+ * "100 g · 89 kcal". Anything sold by weight alone is in grams, so "100 g of
+ * rice" is what is typed; servings again for a food with no weight to go by.
+ */
+const defaultUnit = (food: FoodSearchResult): PortionUnit =>
+  hasCountedServing(food) || servingGrams(food) === undefined ? 'serving' : 'g';
+/**
+ * How much of it: one counted serving, or 100 g of anything weighed (a plate
+ * is weighed in round amounts: "100 g of steak", not the database's 1 oz
+ * serving of it, which came out as 28 g).
  */
 const startingServings = (food: FoodSearchResult): number => {
+  if (hasCountedServing(food)) return 1;
   const grams = servingGrams(food);
   return grams ? 100 / grams : 1;
 };

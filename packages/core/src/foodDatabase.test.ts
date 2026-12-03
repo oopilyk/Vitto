@@ -628,4 +628,18 @@ describe('portion units', () => {
     expect(amountIn(rice, 3.5, 'g')).toBe(350);
     expect(servingsFrom({ ...bar, servingDescription: '1 cup' }, 100, 'g')).toBeNull();
   });
+
+  it('knows a serving you count from one that is only a weight', async () => {
+    const { hasCountedServing } = await import('./foodDatabase');
+    const serving = (servingDescription: string) => hasCountedServing({ ...bar, servingDescription });
+    // Counted: the plate starts at one of these, as the search row showed it.
+    for (const counted of ['1 bar (55 g)', '1 medium (7" to 7-7/8" long) (118 g)', '1 cup (195 g)', '1 large (50 g)', '2 slices', '1 cup']) {
+      expect(serving(counted)).toBe(true);
+    }
+    // Only a weight (or nothing to go by): the plate starts at a round 100 g.
+    for (const weighed of ['4 oz (112 g)', '1 oz', '30 g serving', '100 g', 'about 300 g', 'per serving', '1 serving', '250 ml']) {
+      expect(serving(weighed)).toBe(false);
+    }
+    expect(hasCountedServing(rice)).toBe(false);
+  });
 });

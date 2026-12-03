@@ -90,11 +90,17 @@ const careAreasSummary = (areas: readonly CareArea[] | undefined) => {
   return on.length === CARE_AREAS.length ? t('Food, workouts and steps') : on.map((area) => CARE_AREA_LABEL[area]).join(tx('between the items of a list', ', '));
 };
 
-const GOAL_LABEL: Record<BodyProfile['goal'], string> = {
-  lose: t('Lose fat'),
-  maintain: t('Maintain'),
-  gain: t('Build muscle'),
-};
+/**
+ * The goal as it was chosen. "Lose fat & build muscle" is stored as `lose`
+ * with `buildMuscle`, and showing only the first half read as a different
+ * goal from the one picked a minute earlier in onboarding.
+ */
+const goalLabel = (profile: BodyProfile): string =>
+  profile.goal === 'gain'
+    ? t('Build muscle')
+    : profile.goal === 'lose'
+      ? profile.buildMuscle ? t('Lose fat & build muscle') : t('Lose fat')
+      : profile.buildMuscle ? t('Build muscle, same weight') : t('Maintain');
 
 /**
  * Settings, as a menu: one row per setting, each showing what it is set to now
@@ -135,7 +141,7 @@ export function SettingsScreen({
   onOpenChangePassword,
   onOpenDeleteAccount,
 }: Props) {
-  const preferenceSummary = [profile.displayName, profile.age ? `${profile.age}` : null, GOAL_LABEL[profile.goal]]
+  const preferenceSummary = [profile.displayName, profile.age ? `${profile.age}` : null, goalLabel(profile)]
     .filter(Boolean)
     .join(' · ');
   const personalityLabel = canCustomise

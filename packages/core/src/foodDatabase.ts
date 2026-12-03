@@ -765,6 +765,20 @@ export const servingText = (servingDescription: string): string => {
   return t(servingDescription);
 };
 
+/**
+ * Whether a food's serving is a thing you count ("1 medium (118 g)", "1 bar
+ * (55 g)", "1 cup") rather than just a weight ("per 100 g", "4 oz (112 g)",
+ * "30 g serving"). A counted one goes on the plate as that serving, so the
+ * plate agrees with the search row that was tapped.
+ */
+export const hasCountedServing = (food: FoodSearchResult): boolean => {
+  if (food.isPer100g) return false;
+  // The serving's own words, without the "(118 g)" a database adds after them.
+  const label = food.servingDescription.replace(/\([^)]*\)/g, '').trim().toLowerCase();
+  if (!label || label === 'per serving' || /^about\b/.test(label)) return false;
+  return !/^[\d.,/\s]*(g|grams?|oz|ounces?|lbs?|kg|ml|serving)\b/.test(label);
+};
+
 export type PortionUnit = 'serving' | 'g' | 'oz';
 const GRAMS_PER_OZ = 28.3495;
 
